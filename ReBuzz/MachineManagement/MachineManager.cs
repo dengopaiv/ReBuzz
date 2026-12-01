@@ -1,4 +1,4 @@
-using BuzzGUI.Common;
+﻿using BuzzGUI.Common;
 using BuzzGUI.Common.Settings;
 using BuzzGUI.Interfaces;
 using BuzzGUI.ParameterWindow;
@@ -230,6 +230,9 @@ namespace ReBuzz.MachineManagement
                 nativeMachineHost = new NativeMachineHost("ReBuzzConnectID", buzzPath, dispatcher, engineSettings);
                 nativeMachineHost.InitHost(Buzz, machine.MachineDLL.Is64Bit);
             }
+
+            if (nativeMachineHost.IsHostMissing)
+                throw new InvalidOperationException((machine.MachineDLL.Is64Bit ? "64" : "32") + "-bit machine host is not installed, cannot load " + machine.MachineDLL.Name);
 
             machine.InstrumentName = instrument;
             var uiMessage = nativeMachineHost.UIMessage;

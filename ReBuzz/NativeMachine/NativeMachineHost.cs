@@ -36,6 +36,9 @@ namespace ReBuzz.NativeMachine
 
         public bool IsConnected { get; set; }
 
+        /// <summary>True when the host executable (bin32\ReBuzzEngine32.exe or bin64\ReBuzzEngine64.exe) does not exist.</summary>
+        public bool IsHostMissing { get; private set; }
+
         public NativeMachineHost(
             string sharedId,
             string buzzPath,
@@ -55,6 +58,15 @@ namespace ReBuzz.NativeMachine
 
             Host64 = host64;
             string path = host64 ? buzzPath + "\\bin64\\ReBuzzEngine64.exe" : buzzPath + "\\bin32\\ReBuzzEngine32.exe";
+
+            // x64-only builds do not ship the 32-bit bridge. Leave the host unconnected
+            // (UIMessage stays null) so callers can skip 32-bit machines instead of failing.
+            if (!System.IO.File.Exists(path))
+            {
+                IsHostMissing = true;
+                buzz.DCWriteLine("Native machine host not found, " + (host64 ? "64" : "32") + "-bit machines are unavailable: " + path, DCLogLevel.Warning);
+                return;
+            }
 
             int mapSize = IPC.GetSharedPageSize();
             mappedFile = MemoryMappedFile.CreateNew(sharedId, mapSize);

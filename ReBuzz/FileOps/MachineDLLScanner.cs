@@ -373,6 +373,9 @@ namespace ReBuzz.FileOps
             // 32 bit
             else
             {
+                if (uiMessage == null)
+                    return null;    // no 32-bit host in this build (x64 only)
+
                 libName = libName.Remove(libName.Length - 4);
                 var machine = new MachineCore(buzz.SongCore, buzzPath, dispatcher, engineSettings);
 

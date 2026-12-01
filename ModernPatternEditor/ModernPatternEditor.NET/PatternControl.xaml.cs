@@ -355,10 +355,27 @@ namespace WDE.ModernPatternEditor
         static readonly Key[] HexKeys = { Key.D0, Key.D1, Key.D2, Key.D3, Key.D4, Key.D5, Key.D6, Key.D7, Key.D8, Key.D9, Key.A, Key.B, Key.C, Key.D, Key.E, Key.F };
         static readonly Key[] DecKeys = { Key.D0, Key.D1, Key.D2, Key.D3, Key.D4, Key.D5, Key.D6, Key.D7, Key.D8, Key.D9 };
 
+        readonly PatternCursorSpeech speech;
+
         public PatternControl()
         {
             Scale = 1.0;
             InitializeComponent();
+
+            // Screen reader support: name the editor and speak where the cursor is when it gets focus.
+            speech = new PatternCursorSpeech(this);
+            System.Windows.Automation.AutomationProperties.SetName(this, "Pattern editor");
+            System.Windows.Automation.AutomationProperties.SetHelpText(this,
+                "Arrow keys move the cursor. Tab and Shift+Tab move between tracks. Shift+F1 speaks the song status.");
+            this.IsKeyboardFocusWithinChanged += (sender, e) =>
+            {
+                if ((bool)e.NewValue && pattern != null)
+                {
+                    speech.Reset();
+                    var ip = pattern.Pattern;
+                    speech.SpeakFull(pattern, ip == null ? "" : $"Pattern {ip.Name}, {ip.Machine?.Name}, length {ip.Length}. ");
+                }
+            };
             contextMenu.DataContext = this;
 
             this.DataContextChanged += (sender, e) => { Pattern = e.NewValue as PatternVM; };
@@ -1387,6 +1404,8 @@ namespace WDE.ModernPatternEditor
                 patternSV.ScrollToVerticalOffset(r.Top);
 
             UpdateStatusBar();
+
+            speech.CursorMoved(pattern, p);
         }
 
         void UpdateStatusBar()
@@ -1529,10 +1548,15 @@ namespace WDE.ModernPatternEditor
 
         void DoEditActions(IEnumerable<BuzzAction> actions, bool editWasClear)
         {
+            var editedPosition = pattern.CursorPosition;
+            using (speech.Suppress())
             using (new ActionGroup(Editor.EditContext.ActionStack))
             {
                 foreach (var a in actions)
                     Editor.EditContext.ActionStack.Do(a);
+
+                // Speak what was written, not the cell the cursor steps to next.
+                speech.ValueEntered(pattern, editedPosition);
 
                 var pc = pattern.GetColumn(pattern.CursorPosition) as ParameterColumn;
 

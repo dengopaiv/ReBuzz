@@ -30,6 +30,9 @@
             </Border>
             <Border Grid.Row="1" Name="borderMachineView" Visibility="Collapsed">
             </Border>
+            <!-- Screen reader friendly machine view, shown instead of borderMachineView in accessible mode (Shift+F3). -->
+            <Border Grid.Row="1" Name="borderAccessibleMachineView" Visibility="Collapsed">
+            </Border>
             <Border Grid.Row="2" Name="borderSequenceEditor" Visibility="Collapsed">
             </Border>
             <Border Grid.Row="3" Name="borderWavetable" Visibility="Collapsed">

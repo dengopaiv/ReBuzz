@@ -1,4 +1,5 @@
 ﻿using BuzzGUI.Common;
+using BuzzGUI.Common.Accessibility;
 using BuzzGUI.Common.Settings;
 using BuzzGUI.Interfaces;
 using BuzzGUI.MachineView;
@@ -7,6 +8,7 @@ using BuzzGUI.PianoKeyboard;
 using BuzzGUI.SequenceEditor;
 using BuzzGUI.ToolBar;
 using BuzzGUI.WavetableView;
+using ReBuzz.Accessibility;
 using ReBuzz.AppViews;
 using ReBuzz.Common;
 using ReBuzz.Core;
@@ -48,6 +50,11 @@ namespace ReBuzz
 
         readonly SplashScreenWindow splashScreenWindow;
         KeyboardWindow keyboardWindow = null;
+
+        // Screen reader support
+        AccessibilityAnnouncer accessibilityAnnouncer;
+        AccessibleMachineView accessibleMachineView;
+        bool accessibleMachineViewEnabled;
 
         WDE.ModernSequenceEditor.SequenceEditor ModernSequenceEditor { get; set; }
         WDE.ModernSequenceEditorHorizontal.SequenceEditor ModernSequenceEditorHorizontal { get; set; }
@@ -248,6 +255,8 @@ namespace ReBuzz
                 MachineView.Foreground = new SolidColorBrush(Global.Buzz.ThemeColors["MV Text"]);
                 borderMachineView.Child = MachineView;
 
+                InitAccessibility();
+
                 Buzz.ActiveView = BuzzView.MachineView;
 
                 // Wavetable
@@ -278,6 +287,7 @@ namespace ReBuzz
                 ToolBarControl.DataContext = ToolBarVM;
                 mainGrid.Children.Add(ToolBarControl);
                 Grid.SetRow(ToolBarControl, 0);
+                NameToolBarForScreenReaders(ToolBarControl);
 
                 // All set up
                 BuzzGUIStartup.Startup();
@@ -304,7 +314,7 @@ namespace ReBuzz
                 Topmost = false; // important
                 Focus();         // important
 
-                if (generalSettings.CheckForUpdates)
+                if (generalSettings.CheckForUpdates && NetworkPolicy.IsAllowed)
                 {
                     BuzzGUI.BuzzUpdate.UpdateService.CheckForUpdates(Buzz);
                 }
@@ -458,7 +468,24 @@ namespace ReBuzz
                         break;
                     case BuzzView.MachineView:
                         {
-                            if (cmd == BuzzCommand.Copy)
+                            if (accessibleMachineViewEnabled && (cmd == BuzzCommand.Copy || cmd == BuzzCommand.Cut || cmd == BuzzCommand.Paste))
+                            {
+                                // The graphical view's selection is invisible here; don't act on it.
+                                ScreenReader.Announce("Copy and paste of machines is not available in the machine list yet");
+                            }
+                            else if (accessibleMachineViewEnabled && cmd == BuzzCommand.Undo)
+                            {
+                                ScreenReader.Announce(song.CanUndo ? "Undo" : "Nothing to undo");
+                                if (song.CanUndo)
+                                    song.Undo();
+                            }
+                            else if (accessibleMachineViewEnabled && cmd == BuzzCommand.Redo)
+                            {
+                                ScreenReader.Announce(song.CanRedo ? "Redo" : "Nothing to redo");
+                                if (song.CanRedo)
+                                    song.Redo();
+                            }
+                            else if (cmd == BuzzCommand.Copy)
                             {
                                 if (MachineView.CopyCommand.CanExecute(null))
                                     MachineView.CopyCommand.Execute(null);
@@ -846,7 +873,19 @@ namespace ReBuzz
                 }
                 if (Keyboard.Modifiers == ModifierKeys.Shift)
                 {
-                    if (e.Key == Key.Space)
+                    if (e.Key == Key.F1)
+                    {
+                        // Screen reader: where am I / status
+                        ScreenReader.Announce(DescribeStatus());
+                        e.Handled = true;
+                    }
+                    else if (e.Key == Key.F3)
+                    {
+                        // Switch between graphical and screen reader friendly machine view
+                        ToggleAccessibleMachineView();
+                        e.Handled = true;
+                    }
+                    else if (e.Key == Key.Space)
                     {
                         if (Buzz.ActiveView == BuzzView.PatternView)
                         {
@@ -1134,6 +1173,8 @@ namespace ReBuzz
             MachineView.MachineGraph = song;
             MachineView.Foreground = new SolidColorBrush(Global.Buzz.ThemeColors["MV Text"]);
             borderMachineView.Child = MachineView;
+            if (accessibleMachineViewEnabled && Buzz.ActiveView == BuzzView.MachineView)
+                ChangeActiveview();     // shows the new graphical view until it has loaded, see ChangeActiveview
 
             MachineView.Loaded += (s, e) =>
             {
@@ -1193,6 +1234,7 @@ namespace ReBuzz
             ToolBarControl.DataContext = ToolBarVM;
             mainGrid.Children.Add(ToolBarControl);
             Grid.SetRow(ToolBarControl, 0);
+            NameToolBarForScreenReaders(ToolBarControl);
 
             // All set up
             seqenceEditor.Song = song;
@@ -1259,7 +1301,7 @@ namespace ReBuzz
         private void ChangeActiveview()
         {
             borderEditor.Visibility = borderMachineView.Visibility = borderSequenceEditor.Visibility =
-                borderWavetable.Visibility = borderInfo.Visibility = Visibility.Collapsed;
+                borderWavetable.Visibility = borderInfo.Visibility = borderAccessibleMachineView.Visibility = Visibility.Collapsed;
 
             foreach (var rd in contentGrid.RowDefinitions)
             {
@@ -1287,11 +1329,38 @@ namespace ReBuzz
 
                     break;
                 case BuzzView.MachineView:
-                    borderMachineView.Visibility = Visibility.Visible;
                     // Main Grid behaves strange if row height is not "star"
                     contentGrid.RowDefinitions[1].Height = new GridLength(1, GridUnitType.Star);
-                    borderMachineView.Focus();
-                    MachineView.Focus();
+                    if (accessibleMachineViewEnabled && accessibleMachineView != null && MachineView != null && !MachineView.IsLoaded)
+                    {
+                        // The graphical view must be laid out once before it can be hidden
+                        // (its Loaded handler looks for its ScrollViewer). Show it, then switch.
+                        borderMachineView.Visibility = Visibility.Visible;
+                        var pending = MachineView;
+                        RoutedEventHandler onLoaded = null;
+                        onLoaded = (s, e) =>
+                        {
+                            pending.Loaded -= onLoaded;
+                            Dispatcher.BeginInvoke(new Action(() =>
+                            {
+                                if (Buzz.ActiveView == BuzzView.MachineView)
+                                    ChangeActiveview();
+                            }), System.Windows.Threading.DispatcherPriority.Loaded);
+                        };
+                        pending.Loaded += onLoaded;
+                    }
+                    else if (accessibleMachineViewEnabled && accessibleMachineView != null)
+                    {
+                        borderAccessibleMachineView.Visibility = Visibility.Visible;
+                        // Focus after layout, so the list items exist.
+                        Dispatcher.BeginInvoke(new Action(() => accessibleMachineView.FocusMachineList()), System.Windows.Threading.DispatcherPriority.Input);
+                    }
+                    else
+                    {
+                        borderMachineView.Visibility = Visibility.Visible;
+                        borderMachineView.Focus();
+                        MachineView.Focus();
+                    }
                     break;
                 case BuzzView.SequenceView:
                     borderSequenceEditor.Visibility = Visibility.Visible;
@@ -1317,6 +1386,73 @@ namespace ReBuzz
                     break;
             }
         }
+
+        #region Screen reader support
+
+        void InitAccessibility()
+        {
+            var settings = Global.GeneralSettings;
+            ScreenReader.AnnouncementsEnabled = settings.ScreenReaderAnnouncements;
+            settings.PropertyChanged += (s, e) =>
+            {
+                if (e.PropertyName == "ScreenReaderAnnouncements")
+                    ScreenReader.AnnouncementsEnabled = settings.ScreenReaderAnnouncements;
+            };
+
+            accessibilityAnnouncer = new AccessibilityAnnouncer(Buzz);
+
+            accessibleMachineView = new AccessibleMachineView(Buzz);
+            borderAccessibleMachineView.Child = accessibleMachineView;
+
+            accessibleMachineViewEnabled = settings.AccessibleMachineView switch
+            {
+                AccessibleMachineViewMode.Always => true,
+                AccessibleMachineViewMode.Never => false,
+                _ => ScreenReader.IsScreenReaderRunning
+            };
+        }
+
+        static void NameToolBarForScreenReaders(UserControl toolBar)
+        {
+            // Theme toolbars are icon buttons with tooltips only; give them real names.
+            if (toolBar.IsLoaded)
+                AutomationNaming.NameUnlabeledControls(toolBar);
+            else
+                toolBar.Loaded += (s, e) => AutomationNaming.NameUnlabeledControls(toolBar);
+        }
+
+        void ToggleAccessibleMachineView()
+        {
+            if (accessibleMachineView == null)
+                return;
+
+            accessibleMachineViewEnabled = !accessibleMachineViewEnabled;
+            if (Buzz.ActiveView == BuzzView.MachineView)
+                ChangeActiveview();
+            else
+                Buzz.ActiveView = BuzzView.MachineView;
+
+            ScreenReader.Announce(accessibleMachineViewEnabled ? "Machine list" : "Graphical machine view", false);
+        }
+
+        string DescribeStatus()
+        {
+            var parts = new List<string>
+            {
+                Describe.View(Buzz.ActiveView),
+                (Buzz.SongCore.SongName == null ? "untitled song" : System.IO.Path.GetFileNameWithoutExtension(Buzz.SongCore.SongName)) + (Buzz.Modified ? ", modified" : ""),
+                Buzz.Playing ? "playing" : "stopped"
+            };
+            if (Buzz.Recording) parts.Add("recording");
+            if (Buzz.Looping) parts.Add("looping");
+            parts.Add($"{Buzz.BPM} BPM, {Buzz.TPB} ticks per beat");
+            var song = Buzz.SongCore;
+            parts.Add($"position {song.PlayPosition}, loop {song.LoopStart} to {song.LoopEnd}, song end {song.SongEnd}");
+            parts.Add(Describe.Count(song.Machines.Count, "machine"));
+            return string.Join(". ", parts);
+        }
+
+        #endregion
 
         internal UserControl GetActiveView()
         {

@@ -8,6 +8,7 @@
     public enum WorkingModeType { Normal, Play };
 
     public enum PluginRescanStrategyType { WhenChanged, Always, Never };
+    public enum AccessibleMachineViewMode { Automatic, Always, Never };
     public class GeneralSettings : Settings
     {
         [BuzzSetting(true, Description = "Rename previous version to <songname>.backup when saving a song.")]
@@ -51,5 +52,14 @@
 
         [BuzzSetting(WorkingModeType.Normal, Description = "Working mode: Normal, Play only (recording disabled).")]
         public WorkingModeType WorkingMode { get; internal set; }
+
+        [BuzzSetting(AccessibleMachineViewMode.Automatic, Description = "Show the screen reader friendly machine list (F3) instead of the graphical machine view. Automatic: only when a screen reader is running. Shift+F3 switches between them.")]
+        public AccessibleMachineViewMode AccessibleMachineView { get; internal set; }
+
+        [BuzzSetting(false, Description = "Allow ReBuzz to use the internet: update check at startup, machine database download and online machine search. When off, ReBuzz never opens network connections.")]
+        public bool AllowNetworkAccess { get; internal set; }
+
+        [BuzzSetting(true, Description = "Speak status changes (view, play, stop, machines added, pattern cursor...) through the running screen reader.")]
+        public bool ScreenReaderAnnouncements { get; internal set; }
     }
 }

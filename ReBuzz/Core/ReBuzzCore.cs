@@ -2295,6 +2295,9 @@ namespace ReBuzz.Core
         string infoText;
         private bool masterLoading;
 
+        /// <summary>True while a song file is being opened. Used to keep screen reader output quiet during loading.</summary>
+        internal bool IsLoadingSong => masterLoading;
+
         /// <summary>
         /// While set, the audio thread outputs silence instead of processing machines, and doesn't
         /// take AudioLock. Set by BeginSongFileLoad, so that the many short AudioLock sections of a

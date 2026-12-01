@@ -232,6 +232,8 @@ namespace ReBuzz.FileOps
                 {
                     bool is64Bit = (machineDll as MachineDLL).Is64Bit;
                     var uiMessage = is64Bit ? nativeMachineHost64.UIMessage : nativeMachineHost.UIMessage;
+                    if (uiMessage == null)
+                        return paramID;     // host for this bitness is not part of this build
                     var machine = new MachineCore(buzz.SongCore, buzzPath, dispatcher, engineSettings, is64Bit);
                     if (!uiMessage.UILoadLibrarySync(buzz, machine, loaderLib, machineDll.Path))
                     {

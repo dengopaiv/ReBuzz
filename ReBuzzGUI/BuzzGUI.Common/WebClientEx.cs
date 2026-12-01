@@ -15,6 +15,9 @@ namespace BuzzGUI.Common
 
         public static void Download(Uri uri, string localPath, Action<int> progress = null, Action continuation = null)
         {
+            if (!NetworkPolicy.CheckAllowed("Downloading " + uri.Host))
+                return;
+
             WebRequest.DefaultWebProxy = null;
             var wc = new WebClientEx();
 

@@ -335,7 +335,7 @@ namespace BuzzGUI.MachineView
                 ExecuteDelegate = x =>
                 {
                     var w = machine.DLL.Name.Split(' ');
-                    if (w.Length > 0)
+                    if (w.Length > 0 && NetworkPolicy.CheckAllowed("Online machine search"))
                     {
                         var ps = new ProcessStartInfo("https://buzz.robotplanet.dk/search.php?q=" + w[0])
                         {
