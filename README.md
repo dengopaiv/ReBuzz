@@ -1,3 +1,11 @@
+# ReBuzz, screen reader accessible
+
+This fork makes ReBuzz usable with screen readers (NVDA, JAWS, Narrator): a machine list instead of the graphical machine view, spoken pattern editor cursor, readable parameter values, named toolbar controls and spoken status. It also builds x64 only and makes no network connections unless you allow them. See [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md) for keys, settings and build instructions.
+
+**Credit where it's due:** all the actual DAW is the work of the [ReBuzz](https://github.com/wasteddesign/ReBuzz) project by WDE (wasteddesign) and its contributors, released under the MIT license, which in turn builds on [Jeskola Buzz](https://jeskola.net/buzz/) by Oskari Tammelin. This fork only adds accessibility. The original README follows.
+
+---
+
 # ReBuzz
 ReBuzz is a modular digital audio workstation (DAW) built upon the foundation of [Jeskola Buzz](https://jeskola.net/buzz/) software. Written in C#, ReBuzz combines modern features with the beloved workflow of its predecessor. While it’s still in development, users should exercise some caution regarding stability and other potential uncertainties. The primary focus is on providing a stable experience and robust VST support.
 
