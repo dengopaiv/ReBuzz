@@ -582,6 +582,15 @@ namespace BuzzGUI.ToolBar
 
         readonly string[] WPFThemes = { "Aero", "Aero Lite", "Classic", "Luna", "Luna Olive Green", "Luna Silver", "Royale" };
 
+        /// <summary>
+        /// Additional top level menus, shown after Edit (e.g. the Machine menu of the screen reader
+        /// friendly machine list). The same objects are returned every time, so their state persists.
+        /// </summary>
+        public IEnumerable<MenuItemVM> ExtraMenus { get; set; }
+
+        /// <summary>Rebuilds the menu bar.</summary>
+        public void RefreshMainMenu() => PropertyChanged.Raise(this, "MainMenu");
+
         public IEnumerable<MenuItemVM> MainMenu
         {
             get
@@ -620,6 +629,10 @@ namespace BuzzGUI.ToolBar
                     }
 
                 };
+
+                if (ExtraMenus != null)
+                    foreach (var extra in ExtraMenus)
+                        yield return extra;
 
                 yield return new MenuItemVM()
                 {

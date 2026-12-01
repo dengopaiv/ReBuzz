@@ -570,6 +570,9 @@ namespace WDE.ModernPatternEditor
                 {
                     switch (e.Key)
                     {
+                        // Screen reader friendly twins of Insert / Delete (Insert is the NVDA and JAWS key).
+                        case Key.Enter: InsertOrDelete(true, false); e.Handled = true; break;
+                        case Key.Back: InsertOrDelete(true, true); e.Handled = true; break;
                         case Key.Down: MoveCursorDelta(0, CursorStep, true); e.Handled = true; break;
                         case Key.Up: MoveCursorDelta(0, -CursorStep, true); e.Handled = true; break;
                         case Key.Right: MoveCursorDelta(1, 0, true); e.Handled = true; break;
@@ -1178,6 +1181,8 @@ namespace WDE.ModernPatternEditor
                     }
                 }
             }
+
+            speech.RowInsertedOrDeleted(pattern, delete, wholeTrack: row);
         }
 
         void SetBeatSubdivision(int n)

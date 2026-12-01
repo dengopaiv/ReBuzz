@@ -55,6 +55,9 @@ namespace ReBuzz
         AccessibilityAnnouncer accessibilityAnnouncer;
         AccessibleMachineView accessibleMachineView;
         bool accessibleMachineViewEnabled;
+        IEnumerable<MenuItemVM> machineMenus;
+        readonly List<(MenuItemVM item, ViewCommand command)> machineMenuCheckables = new();
+        MenuItemVM machineListViewMenuItem;
 
         WDE.ModernSequenceEditor.SequenceEditor ModernSequenceEditor { get; set; }
         WDE.ModernSequenceEditorHorizontal.SequenceEditor ModernSequenceEditorHorizontal { get; set; }
@@ -282,6 +285,7 @@ namespace ReBuzz
                 // Load ToolBar
                 ToolBarVM = new ToolBarVM();
                 ToolBarVM.Buzz = Buzz;
+                ToolBarVM.ExtraMenus = machineMenus;
                 ToolBarVM.Song = song;
                 ToolBarControl = Common.Utils.GetUserControlXAML<UserControl>(Buzz.Theme.ToolBar.Source, buzzPath);
                 ToolBarControl.DataContext = ToolBarVM;
@@ -1229,6 +1233,7 @@ namespace ReBuzz
 
             ToolBarVM = new ToolBarVM();
             ToolBarVM.Buzz = Buzz;
+            ToolBarVM.ExtraMenus = machineMenus;
             ToolBarVM.Song = song;
             ToolBarControl = Utils.GetUserControlXAML<UserControl>(Buzz.Theme.ToolBar.Source, buzzPath);
             ToolBarControl.DataContext = ToolBarVM;
@@ -1403,6 +1408,8 @@ namespace ReBuzz
 
             accessibleMachineView = new AccessibleMachineView(Buzz);
             borderAccessibleMachineView.Child = accessibleMachineView;
+            machineMenus = BuildMachineMenu();
+            accessibleMachineView.StateChanged += UpdateMachineMenuChecks;
 
             accessibleMachineViewEnabled = settings.AccessibleMachineView switch
             {
@@ -1410,6 +1417,81 @@ namespace ReBuzz
                 AccessibleMachineViewMode.Never => false,
                 _ => ScreenReader.IsScreenReaderRunning
             };
+        }
+
+        bool IsAccessibleMachineViewShowing =>
+            accessibleMachineView != null && accessibleMachineViewEnabled && Buzz.ActiveView == BuzzView.MachineView &&
+            borderAccessibleMachineView.Visibility == Visibility.Visible;
+
+        /// <summary>
+        /// The Machine menu in the menu bar: every action of the machine list with its shortcut,
+        /// so all commands can be found with Alt+M instead of having to know the keys.
+        /// </summary>
+        IEnumerable<MenuItemVM> BuildMachineMenu()
+        {
+            var children = new List<MenuItemVM>();
+            machineMenuCheckables.Clear();
+
+            foreach (var c in accessibleMachineView.MachineCommands)
+            {
+                if (c.IsSeparator)
+                {
+                    children.Add(new MenuItemVM { IsSeparator = true });
+                    continue;
+                }
+
+                var command = c;
+                var item = new MenuItemVM
+                {
+                    Text = c.Header,
+                    GestureText = c.Gesture,
+                    IsCheckable = c.IsChecked != null,
+                    Command = new SimpleCommand
+                    {
+                        CanExecuteDelegate = _ => IsAccessibleMachineViewShowing && command.CanExecute(),
+                        // After the menu has closed and focus is back in the list.
+                        ExecuteDelegate = _ => Dispatcher.BeginInvoke(new Action(() =>
+                        {
+                            if (command.CanExecute()) command.Execute();
+                            UpdateMachineMenuChecks();
+                        }), System.Windows.Threading.DispatcherPriority.Input)
+                    }
+                };
+                if (c.IsChecked != null)
+                    machineMenuCheckables.Add((item, c));
+                children.Add(item);
+            }
+
+            children.Add(new MenuItemVM { IsSeparator = true });
+            machineListViewMenuItem = new MenuItemVM
+            {
+                Text = "Machine _list view",
+                GestureText = "Shift+F3",
+                IsCheckable = true,
+                IsChecked = accessibleMachineViewEnabled,
+                Command = new SimpleCommand { ExecuteDelegate = _ => ToggleAccessibleMachineView() }
+            };
+            children.Add(machineListViewMenuItem);
+            children.Add(new MenuItemVM
+            {
+                Text = "Speak _status",
+                GestureText = "Shift+F1",
+                Command = new SimpleCommand
+                {
+                    ExecuteDelegate = _ => Dispatcher.BeginInvoke(new Action(() => ScreenReader.Announce(DescribeStatus())),
+                        System.Windows.Threading.DispatcherPriority.ApplicationIdle)
+                }
+            });
+
+            return new[] { new MenuItemVM { Text = "_Machine", Children = children } };
+        }
+
+        void UpdateMachineMenuChecks()
+        {
+            foreach (var (item, command) in machineMenuCheckables)
+                item.IsChecked = command.IsChecked();
+            if (machineListViewMenuItem != null)
+                machineListViewMenuItem.IsChecked = accessibleMachineViewEnabled;
         }
 
         static void NameToolBarForScreenReaders(UserControl toolBar)
@@ -1427,6 +1509,7 @@ namespace ReBuzz
                 return;
 
             accessibleMachineViewEnabled = !accessibleMachineViewEnabled;
+            UpdateMachineMenuChecks();
             if (Buzz.ActiveView == BuzzView.MachineView)
                 ChangeActiveview();
             else

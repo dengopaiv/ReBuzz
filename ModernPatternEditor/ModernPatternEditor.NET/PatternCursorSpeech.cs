@@ -94,6 +94,19 @@ namespace WDE.ModernPatternEditor
             }), System.Windows.Threading.DispatcherPriority.Background);
         }
 
+        /// <summary>After Insert/Delete (or Shift+Enter / Shift+Backspace): say what happened and what is now under the cursor.</summary>
+        public void RowInsertedOrDeleted(PatternVM pattern, bool deleted, bool wholeTrack)
+        {
+            if (pattern == null || !control.IsKeyboardFocusWithin)
+                return;
+            var what = (deleted ? "Deleted row" : "Inserted row") + (wholeTrack ? "" : " in column");
+            control.Dispatcher.BeginInvoke(new Action(() =>
+            {
+                try { ScreenReader.Announce($"{what}, now {Value(pattern, pattern.CursorPosition)}"); }
+                catch { }
+            }), System.Windows.Threading.DispatcherPriority.Background);
+        }
+
         /// <summary>Full description of the cell under the cursor, used when the editor gets focus.</summary>
         public void SpeakFull(PatternVM pattern, string prefix)
         {

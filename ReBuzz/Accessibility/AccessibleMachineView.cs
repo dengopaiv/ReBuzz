@@ -15,24 +15,79 @@ using System.Windows.Input;
 namespace ReBuzz.Accessibility
 {
     /// <summary>
+    /// One action of the machine list. The same table drives the Machine menu in the menu bar,
+    /// the context menus (Applications key / Shift+F10), the keyboard shortcuts and the buttons,
+    /// so they can never disagree.
+    /// </summary>
+    internal sealed class ViewCommand
+    {
+        public string Header { get; init; }               // menu text, with _ access key
+        public string Gesture { get; init; } = "";        // shown in menus, e.g. "Ctrl+Shift+N"
+        public Key Key { get; init; } = Key.None;
+        public ModifierKeys Modifiers { get; init; } = ModifierKeys.None;
+        public Action Execute { get; init; }
+        public Func<bool> CanExecute { get; init; } = () => true;
+        public Func<bool> IsChecked { get; init; }        // non-null: checkable item (mute, solo...)
+        public bool IsSeparator { get; init; }
+
+        public static ViewCommand Separator => new ViewCommand { IsSeparator = true };
+
+        public bool Matches(KeyEventArgs e) =>
+            Key != Key.None && (e.Key == Key ? true : e.Key == Key.System && e.SystemKey == Key) && Keyboard.Modifiers == Modifiers;
+
+        public static IEnumerable<Control> BuildMenuItems(IEnumerable<ViewCommand> commands)
+        {
+            foreach (var c in commands)
+            {
+                if (c.IsSeparator)
+                {
+                    yield return new Separator();
+                    continue;
+                }
+
+                var item = new MenuItem
+                {
+                    Header = c.Header,
+                    InputGestureText = c.Gesture,
+                    IsCheckable = c.IsChecked != null,
+                    IsEnabled = c.CanExecute(),
+                };
+                if (c.IsChecked != null)
+                    item.IsChecked = c.IsChecked();
+                if (!string.IsNullOrEmpty(c.Gesture))
+                    AutomationProperties.SetAcceleratorKey(item, c.Gesture);
+
+                var command = c;
+                item.Click += (s, e) =>
+                {
+                    // Run after the menu has closed and focus has returned to where it was.
+                    item.Dispatcher.BeginInvoke(new Action(() => { if (command.CanExecute()) command.Execute(); }),
+                        System.Windows.Threading.DispatcherPriority.Input);
+                };
+                yield return item;
+            }
+        }
+    }
+
+    /// <summary>
     /// A screen reader friendly replacement for the graphical machine view.
     ///
     /// The graphical view is a free-form canvas of boxes and wires, which a screen reader cannot
-    /// describe. This view shows the same song graph as three ordinary lists:
-    ///   Machines  - every machine with its type and state
+    /// describe. This view shows the same song graph as three panes:
+    ///   Machines    - every machine with its type and state
     ///   Connections - inputs and outputs of the selected machine, with volume and pan
     ///   Parameters  - sliders for the selected machine's global and track parameters
-    /// All editing goes through IMachineGraph, so everything stays undoable and stays in sync
-    /// with the graphical view.
+    /// Ctrl+Tab / Ctrl+Shift+Tab move between the panes (F6 stays "play from cursor"), Tab moves through every control and wraps around.
+    /// Every action is in the Machine menu and in the context menus (Applications key, Shift+F10).
+    /// Insert is avoided as a shortcut because it is the NVDA and JAWS modifier key.
+    /// All editing goes through IMachineGraph, so everything stays undoable and in sync with the
+    /// graphical view.
     /// </summary>
     internal sealed class AccessibleMachineView : UserControl
     {
         public const string KeyboardHelp =
-            "Machine list keys: Insert new machine, Delete removes it, Control+R rename, " +
-            "Control+T connect output to, Control+Shift+T connect input from, " +
-            "Control+M mute, Control+L solo, Control+B bypass, " +
-            "Control+E edit patterns, Control+W open the machine's own window, " +
-            "Enter moves to its parameters. Alt+M, Alt+O and Alt+A jump to the machines, connections and parameters lists.";
+            "Machine menu or Applications key for all actions. Control+Tab moves between machines, connections and parameters. " +
+            "Control+Shift+N new machine, Delete removes it, Control+T connect output, Control+M mute, Enter goes to parameters.";
 
         readonly ReBuzzCore buzz;
         readonly IMachineGraph graph;
@@ -45,25 +100,68 @@ namespace ReBuzz.Accessibility
         readonly DescribedSlider volumeSlider;
         readonly DescribedSlider panSlider;
         readonly StackPanel parameterPanel;
+        readonly GroupBox parameterGroup;
         readonly TextBlock parameterHeader;
         readonly List<Action> parameterUnsubscribers = new();
+        DescribedSlider lastFocusedParameter;
 
         bool selectNextAddedMachine;
         bool updatingConnectionSliders;
+
+        public IReadOnlyList<ViewCommand> MachineCommands { get; }
+
+        /// <summary>Raised when the selected machine or the state of any machine changes (for menu checkmarks).</summary>
+        public event Action StateChanged;
+        public IReadOnlyList<ViewCommand> ConnectionCommands { get; }
 
         public AccessibleMachineView(ReBuzzCore buzz)
         {
             this.buzz = buzz;
             graph = buzz.Song;
             Focusable = false;
-            AutomationProperties.SetName(this, "Accessible machine view");
+            AutomationProperties.SetName(this, "Machine list view");
 
-            var grid = new Grid { Margin = new Thickness(6) };
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star) });
+            // Tab and Shift+Tab go through every control of this view and wrap around.
+            KeyboardNavigation.SetTabNavigation(this, KeyboardNavigationMode.Cycle);
+            KeyboardNavigation.SetControlTabNavigation(this, KeyboardNavigationMode.None);   // Ctrl+Tab is ours (pane switching)
 
-            // ---- Machines column
+            Func<bool> hasMachine = () => SelectedMachine != null;
+            Func<bool> hasConnection = () => SelectedConnection != null;
+
+            MachineCommands = new List<ViewCommand>
+            {
+                new() { Header = "_New machine...", Gesture = "Ctrl+Shift+N", Key = Key.N, Modifiers = ModifierKeys.Control | ModifierKeys.Shift, Execute = NewMachine },
+                new() { Header = "Re_name...", Gesture = "Ctrl+R", Key = Key.R, Modifiers = ModifierKeys.Control, Execute = RenameSelectedMachine, CanExecute = hasMachine },
+                new() { Header = "_Delete", Gesture = "Delete", Execute = DeleteSelectedMachine, CanExecute = () => SelectedMachine != null && !IsMaster(SelectedMachine) },
+                ViewCommand.Separator,
+                new() { Header = "Connect output _to...", Gesture = "Ctrl+T", Key = Key.T, Modifiers = ModifierKeys.Control, Execute = () => ConnectSelected(outgoing: true), CanExecute = hasMachine },
+                new() { Header = "Connect input _from...", Gesture = "Ctrl+Shift+T", Key = Key.T, Modifiers = ModifierKeys.Control | ModifierKeys.Shift, Execute = () => ConnectSelected(outgoing: false), CanExecute = hasMachine },
+                ViewCommand.Separator,
+                new() { Header = "_Mute", Gesture = "Ctrl+M", Key = Key.M, Modifiers = ModifierKeys.Control, Execute = () => ToggleSelected(m => m.IsMuted = !m.IsMuted), CanExecute = hasMachine, IsChecked = () => SelectedMachine?.IsMuted == true },
+                new() { Header = "_Solo", Gesture = "Ctrl+L", Key = Key.L, Modifiers = ModifierKeys.Control, Execute = () => ToggleSelected(m => m.IsSoloed = !m.IsSoloed), CanExecute = hasMachine, IsChecked = () => SelectedMachine?.IsSoloed == true },
+                new() { Header = "_Bypass", Gesture = "Ctrl+B", Key = Key.B, Modifiers = ModifierKeys.Control, Execute = () => ToggleSelected(m => m.IsBypassed = !m.IsBypassed), CanExecute = hasMachine, IsChecked = () => SelectedMachine?.IsBypassed == true },
+                ViewCommand.Separator,
+                new() { Header = "_Edit patterns", Gesture = "Ctrl+E", Key = Key.E, Modifiers = ModifierKeys.Control, Execute = EditPatternsOfSelected, CanExecute = hasMachine },
+                new() { Header = "_Parameters", Gesture = "Enter", Execute = () => FocusPane(Pane.Parameters), CanExecute = hasMachine },
+                new() { Header = "Machine _window", Gesture = "Ctrl+W", Key = Key.W, Modifiers = ModifierKeys.Control, Execute = OpenMachineWindow, CanExecute = hasMachine },
+                ViewCommand.Separator,
+                new() { Header = "Ne_xt pane", Gesture = "Ctrl+Tab", Execute = () => CyclePane(+1) },
+                new() { Header = "Pre_vious pane", Gesture = "Ctrl+Shift+Tab", Execute = () => CyclePane(-1) },
+            };
+
+            ConnectionCommands = new List<ViewCommand>
+            {
+                new() { Header = "_Go to connected machine", Gesture = "Ctrl+G", Key = Key.G, Modifiers = ModifierKeys.Control, Execute = GoToConnectedMachine, CanExecute = hasConnection },
+                new() { Header = "_Volume and pan", Gesture = "Enter", Execute = () => volumeSlider.Focus(), CanExecute = hasConnection },
+                new() { Header = "_Disconnect", Gesture = "Delete", Execute = DisconnectSelected, CanExecute = hasConnection },
+            };
+
+            var root = new Grid { Margin = new Thickness(6) };
+            root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
+            root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
+            root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star) });
+
+            // ---- Machines pane: list first, then its buttons (that is also the Tab order)
             machineList = new ListBox { ItemsSource = machines, DisplayMemberPath = nameof(MachineItem.Description) };
             machineList.ItemContainerStyle = NamedItemStyle(nameof(MachineItem.Description));
             AutomationProperties.SetName(machineList, "Machines");
@@ -71,30 +169,23 @@ namespace ReBuzz.Accessibility
             TextSearch.SetTextPath(machineList, nameof(MachineItem.Name));
             machineList.SelectionChanged += (s, e) => OnSelectedMachineChanged();
             machineList.PreviewKeyDown += MachineList_PreviewKeyDown;
+            machineList.ContextMenu = MakeContextMenu(MachineCommands);
 
             var machineButtons = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
-            machineButtons.Children.Add(MakeButton("_New machine...", "Insert", NewMachine));
-            machineButtons.Children.Add(MakeButton("_Delete", "Delete", DeleteSelectedMachine));
-            machineButtons.Children.Add(MakeButton("_Rename...", "Control+R", RenameSelectedMachine));
-            machineButtons.Children.Add(MakeButton("Connect _to...", "Control+T", () => ConnectSelected(outgoing: true)));
-            machineButtons.Children.Add(MakeButton("Connect _from...", "Control+Shift+T", () => ConnectSelected(outgoing: false)));
-            machineButtons.Children.Add(MakeButton("M_ute", "Control+M", () => ToggleSelected(m => m.IsMuted = !m.IsMuted)));
-            machineButtons.Children.Add(MakeButton("_Solo", "Control+L", () => ToggleSelected(m => m.IsSoloed = !m.IsSoloed)));
-            machineButtons.Children.Add(MakeButton("_Bypass", "Control+B", () => ToggleSelected(m => m.IsBypassed = !m.IsBypassed)));
-            machineButtons.Children.Add(MakeButton("_Edit patterns", "Control+E", EditPatternsOfSelected));
-            machineButtons.Children.Add(MakeButton("Machine _window", "Control+W", OpenMachineWindow));
+            var buttonHeaders = new[] { "_New machine...", "Re_name...", "_Delete", "Connect output _to...", "Connect input _from...", "_Mute", "_Solo", "_Bypass", "_Edit patterns", "Machine _window" };
+            foreach (var c in MachineCommands.Where(c => !c.IsSeparator && buttonHeaders.Contains(c.Header)))
+                machineButtons.Children.Add(MakeButton(c));
 
-            var machineColumn = Column("_Machines", machineList, machineButtons);
-            Grid.SetColumn(machineColumn, 0);
-            grid.Children.Add(machineColumn);
+            AddColumn(root, 0, "Machines", machineList, machineButtons);
 
-            // ---- Connections column
+            // ---- Connections pane
             connectionList = new ListBox { ItemsSource = connections, DisplayMemberPath = nameof(ConnectionItem.Description) };
             connectionList.ItemContainerStyle = NamedItemStyle(nameof(ConnectionItem.Description));
             AutomationProperties.SetName(connectionList, "Connections");
-            AutomationProperties.SetHelpText(connectionList, "Inputs and outputs of the selected machine. Delete disconnects. Enter moves to the volume slider.");
+            AutomationProperties.SetHelpText(connectionList, "Inputs and outputs of the selected machine. Enter: volume and pan. Control+G: go to the connected machine. Delete: disconnect.");
             connectionList.SelectionChanged += (s, e) => UpdateConnectionSliders();
             connectionList.PreviewKeyDown += ConnectionList_PreviewKeyDown;
+            connectionList.ContextMenu = MakeContextMenu(ConnectionCommands);
 
             volumeSlider = new DescribedSlider
             {
@@ -121,42 +212,42 @@ namespace ReBuzz.Accessibility
             panSlider.ValueChanged += (s, e) => SetConnectionParameter(1, (int)e.NewValue);
 
             var connectionControls = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
-            connectionControls.Children.Add(LabelFor("_Volume", volumeSlider));
+            connectionControls.Children.Add(new Label { Content = "Volume", Target = volumeSlider, Padding = new Thickness(0, 4, 0, 2) });
             connectionControls.Children.Add(volumeSlider);
-            connectionControls.Children.Add(LabelFor("_Pan", panSlider));
+            connectionControls.Children.Add(new Label { Content = "Pan", Target = panSlider, Padding = new Thickness(0, 4, 0, 2) });
             connectionControls.Children.Add(panSlider);
-            connectionControls.Children.Add(MakeButton("Dis_connect", "Delete", DisconnectSelected));
+            var disconnectButton = MakeButton(ConnectionCommands.First(c => c.Header == "_Disconnect"));
+            disconnectButton.HorizontalAlignment = HorizontalAlignment.Left;
+            connectionControls.Children.Add(disconnectButton);
 
-            var connectionColumn = Column("C_onnections", connectionList, connectionControls);
-            Grid.SetColumn(connectionColumn, 1);
-            grid.Children.Add(connectionColumn);
+            AddColumn(root, 1, "Connections", connectionList, connectionControls);
 
-            // ---- Parameters column
+            // ---- Parameters pane: a named group, so screen readers announce it when focus enters
             parameterHeader = new TextBlock { Margin = new Thickness(0, 0, 0, 4), TextWrapping = TextWrapping.Wrap };
             parameterPanel = new StackPanel();
-            AutomationProperties.SetName(parameterPanel, "Parameters");
             var parameterScroll = new ScrollViewer
             {
                 Content = parameterPanel,
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 Focusable = false
             };
-            var paramLabel = new Label { Content = "P_arameters", Padding = new Thickness(0, 0, 0, 2) };
-            paramLabel.MouseDown += (s, e) => FocusFirstParameter();
-            var parameterColumn = new DockPanel { Margin = new Thickness(4, 0, 0, 0) };
-            DockPanel.SetDock(paramLabel, Dock.Top);
+            var parameterDock = new DockPanel();
             DockPanel.SetDock(parameterHeader, Dock.Top);
-            parameterColumn.Children.Add(paramLabel);
-            parameterColumn.Children.Add(parameterHeader);
-            parameterColumn.Children.Add(parameterScroll);
-            Grid.SetColumn(parameterColumn, 2);
-            grid.Children.Add(parameterColumn);
+            parameterDock.Children.Add(parameterHeader);
+            parameterDock.Children.Add(parameterScroll);
+            parameterGroup = new GroupBox { Header = "Parameters", Content = parameterDock, Margin = new Thickness(4, 0, 0, 0), Focusable = false };
+            parameterGroup.PreviewKeyDown += (s, e) =>
+            {
+                if (e.Key == Key.Escape && Keyboard.Modifiers == ModifierKeys.None)
+                {
+                    FocusPane(Pane.Machines);
+                    e.Handled = true;
+                }
+            };
+            Grid.SetColumn(parameterGroup, 2);
+            root.Children.Add(parameterGroup);
 
-            // Alt+A for the parameter area (a Label can only target a single element).
-            AccessKeyManager.Register("a", paramLabel);
-            AccessKeyManager.AddAccessKeyPressedHandler(paramLabel, (s, e) => { FocusFirstParameter(); e.Handled = true; });
-
-            Content = grid;
+            Content = root;
 
             graph.MachineAdded += Graph_MachineAdded;
             graph.MachineRemoved += Graph_MachineRemoved;
@@ -164,7 +255,7 @@ namespace ReBuzz.Accessibility
             graph.ConnectionRemoved += c => RefreshAfterConnectionChange();
 
             foreach (var m in graph.Machines)
-                machines.Add(new MachineItem(m));
+                AddMachineItem(m);
 
             if (machines.Count > 0)
                 machineList.SelectedIndex = 0;
@@ -175,14 +266,81 @@ namespace ReBuzz.Accessibility
         // ------------------------------------------------------------------ public
 
         /// <summary>Moves keyboard focus into the view (to the selected machine).</summary>
-        public void FocusMachineList()
-        {
-            if (machineList.SelectedIndex < 0 && machines.Count > 0)
-                machineList.SelectedIndex = 0;
-            FocusSelectedItem(machineList);
-        }
+        public void FocusMachineList() => FocusPane(Pane.Machines);
 
         public IMachine SelectedMachine => (machineList.SelectedItem as MachineItem)?.Machine;
+
+        IMachineConnection SelectedConnection => (connectionList.SelectedItem as ConnectionItem)?.Connection;
+
+        static bool IsMaster(IMachine m) => m.DLL?.Info?.Type == MachineType.Master;
+
+        // ------------------------------------------------------------------ panes
+
+        enum Pane { Machines, Connections, Parameters }
+
+        Pane CurrentPane()
+        {
+            if (parameterGroup.IsKeyboardFocusWithin) return Pane.Parameters;
+            if (connectionList.IsKeyboardFocusWithin || volumeSlider.IsKeyboardFocused || panSlider.IsKeyboardFocused ||
+                (Keyboard.FocusedElement is DependencyObject d && IsInConnectionsColumn(d)))
+                return Pane.Connections;
+            return Pane.Machines;
+        }
+
+        bool IsInConnectionsColumn(DependencyObject d)
+        {
+            for (var o = d; o != null; o = System.Windows.Media.VisualTreeHelper.GetParent(o))
+                if (o is FrameworkElement fe && Grid.GetColumn(fe) == 1 && fe.Parent == Content)
+                    return true;
+            return false;
+        }
+
+        /// <summary>Ctrl+Tab: next pane. Ctrl+Shift+Tab: previous pane.</summary>
+        public void CyclePane(int direction)
+        {
+            var order = new[] { Pane.Machines, Pane.Connections, Pane.Parameters };
+            int i = Array.IndexOf(order, CurrentPane());
+            for (int step = 1; step <= order.Length; step++)
+            {
+                var next = order[((i + direction * step) % order.Length + order.Length) % order.Length];
+                if (FocusPane(next))
+                    return;
+            }
+        }
+
+        bool FocusPane(Pane pane)
+        {
+            switch (pane)
+            {
+                case Pane.Machines:
+                    if (machineList.SelectedIndex < 0 && machines.Count > 0)
+                        machineList.SelectedIndex = 0;
+                    FocusSelectedItem(machineList);
+                    return true;
+
+                case Pane.Connections:
+                    if (connections.Count == 0)
+                    {
+                        // An empty list is still a valid stop: the screen reader says "Connections list, empty".
+                        connectionList.Focus();
+                        return true;
+                    }
+                    FocusSelectedItem(connectionList);
+                    return true;
+
+                case Pane.Parameters:
+                    var sliders = parameterPanel.Children.OfType<DescribedSlider>().ToList();
+                    if (sliders.Count == 0)
+                    {
+                        ScreenReader.Announce(parameterHeader.Text);
+                        return false;
+                    }
+                    var target = lastFocusedParameter != null && sliders.Contains(lastFocusedParameter) ? lastFocusedParameter : sliders[0];
+                    target.Focus();
+                    return true;
+            }
+            return false;
+        }
 
         // ------------------------------------------------------------------ layout helpers
 
@@ -193,31 +351,57 @@ namespace ReBuzz.Accessibility
             return style;
         }
 
-        static Label LabelFor(string text, UIElement target) =>
-            new Label { Content = text, Target = target, Padding = new Thickness(0, 4, 0, 2) };
-
-        static DockPanel Column(string label, ListBox list, UIElement below)
+        static void AddColumn(Grid root, int column, string label, ListBox list, UIElement below)
         {
-            var dp = new DockPanel { Margin = new Thickness(0, 0, 4, 0) };
-            var l = LabelFor(label, list);
-            DockPanel.SetDock(l, Dock.Top);
-            DockPanel.SetDock(below, Dock.Bottom);
-            dp.Children.Add(l);
-            dp.Children.Add(below);
-            dp.Children.Add(list);
-            return dp;
+            // Grid rows instead of a DockPanel so that the visual tree order (= Tab order) is
+            // label, list, controls below the list.
+            var g = new Grid { Margin = new Thickness(0, 0, 4, 0) };
+            g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+            var l = new Label { Content = label, Target = list, Padding = new Thickness(0, 0, 0, 2) };
+            Grid.SetRow(l, 0);
+            Grid.SetRow(list, 1);
+            Grid.SetRow(below, 2);
+            g.Children.Add(l);
+            g.Children.Add(list);
+            g.Children.Add(below);
+
+            Grid.SetColumn(g, column);
+            root.Children.Add(g);
         }
 
-        static Button MakeButton(string text, string shortcut, Action action)
+        static Button MakeButton(ViewCommand c)
         {
-            var b = new Button { Content = text, Margin = new Thickness(0, 0, 4, 4), Padding = new Thickness(6, 1, 6, 1) };
-            if (!string.IsNullOrEmpty(shortcut))
+            // No access key on buttons: Alt+letter belongs to the menu bar.
+            var b = new Button
             {
-                b.ToolTip = shortcut;
-                AutomationProperties.SetAcceleratorKey(b, shortcut);
+                Content = c.Header.Replace("_", ""),
+                Margin = new Thickness(0, 0, 4, 4),
+                Padding = new Thickness(6, 1, 6, 1),
+            };
+            if (!string.IsNullOrEmpty(c.Gesture))
+            {
+                b.ToolTip = c.Gesture;
+                AutomationProperties.SetAcceleratorKey(b, c.Gesture);
             }
-            b.Click += (s, e) => action();
+            b.Click += (s, e) => { if (c.CanExecute()) c.Execute(); };
             return b;
+        }
+
+        static ContextMenu MakeContextMenu(IReadOnlyList<ViewCommand> commands)
+        {
+            var menu = new ContextMenu();
+            menu.Opened += (s, e) =>
+            {
+                // Rebuild so enabled and checked states match the current selection.
+                menu.Items.Clear();
+                foreach (var item in ViewCommand.BuildMenuItems(commands))
+                    menu.Items.Add(item);
+            };
+            menu.Items.Add(new MenuItem());   // placeholder so the menu can open; replaced in Opened
+            return menu;
         }
 
         static void FocusSelectedItem(ListBox list)
@@ -242,28 +426,40 @@ namespace ReBuzz.Accessibility
         void View_PreviewKeyDown(object sender, KeyEventArgs e)
         {
             var mods = Keyboard.Modifiers;
-            bool ctrl = mods == ModifierKeys.Control;
-            bool ctrlShift = mods == (ModifierKeys.Control | ModifierKeys.Shift);
 
-            if (ctrl || ctrlShift)
+            // Pane switching
+            if (e.Key == Key.Tab && mods == ModifierKeys.Control)
             {
-                Action action = e.Key switch
-                {
-                    Key.T when ctrl => () => ConnectSelected(outgoing: true),
-                    Key.T when ctrlShift => () => ConnectSelected(outgoing: false),
-                    Key.R when ctrl => RenameSelectedMachine,
-                    Key.M when ctrl => () => ToggleSelected(m => m.IsMuted = !m.IsMuted),
-                    Key.L when ctrl => () => ToggleSelected(m => m.IsSoloed = !m.IsSoloed),
-                    Key.B when ctrl => () => ToggleSelected(m => m.IsBypassed = !m.IsBypassed),
-                    Key.E when ctrl => EditPatternsOfSelected,
-                    Key.W when ctrl => OpenMachineWindow,
-                    _ => null
-                };
+                CyclePane(+1);
+                e.Handled = true;
+                return;
+            }
+            if (e.Key == Key.Tab && mods == (ModifierKeys.Control | ModifierKeys.Shift))
+            {
+                CyclePane(-1);
+                e.Handled = true;
+                return;
+            }
 
-                if (action != null)
+            if (mods == ModifierKeys.None)
+            {
+                // Escape from anywhere in the view (buttons, sliders, connections) returns to the machine list.
+                if (e.Key == Key.Escape && !(machineList.IsKeyboardFocusWithin))
                 {
-                    action();
+                    FocusPane(Pane.Machines);
                     e.Handled = true;
+                }
+                return;
+            }
+
+            foreach (var c in MachineCommands.Concat(ConnectionCommands))
+            {
+                if (!c.IsSeparator && c.Matches(e))
+                {
+                    if (c.CanExecute())
+                        c.Execute();
+                    e.Handled = true;
+                    return;
                 }
             }
         }
@@ -275,7 +471,7 @@ namespace ReBuzz.Accessibility
 
             switch (e.Key)
             {
-                case Key.Insert:
+                case Key.Insert:        // kept for sighted users; screen reader users use Ctrl+Shift+N
                     NewMachine();
                     e.Handled = true;
                     break;
@@ -284,7 +480,7 @@ namespace ReBuzz.Accessibility
                     e.Handled = true;
                     break;
                 case Key.Enter:
-                    FocusFirstParameter();
+                    FocusPane(Pane.Parameters);
                     e.Handled = true;
                     break;
             }
@@ -295,24 +491,36 @@ namespace ReBuzz.Accessibility
             if (Keyboard.Modifiers != ModifierKeys.None)
                 return;
 
-            if (e.Key == Key.Delete)
+            switch (e.Key)
             {
-                DisconnectSelected();
-                e.Handled = true;
-            }
-            else if (e.Key == Key.Enter && volumeSlider.IsEnabled)
-            {
-                volumeSlider.Focus();
-                e.Handled = true;
+                case Key.Delete:
+                    DisconnectSelected();
+                    e.Handled = true;
+                    break;
+                case Key.Enter when volumeSlider.IsEnabled:
+                    volumeSlider.Focus();
+                    e.Handled = true;
+                    break;
+                case Key.Escape:
+                    FocusPane(Pane.Machines);
+                    e.Handled = true;
+                    break;
             }
         }
 
         // ------------------------------------------------------------------ graph events
 
-        void Graph_MachineAdded(IMachine m)
+        MachineItem AddMachineItem(IMachine m)
         {
             var item = new MachineItem(m);
+            item.PropertyChanged += (s, e) => StateChanged?.Invoke();
             machines.Add(item);
+            return item;
+        }
+
+        void Graph_MachineAdded(IMachine m)
+        {
+            var item = AddMachineItem(m);
             if (selectNextAddedMachine)
             {
                 selectNextAddedMachine = false;
@@ -361,11 +569,13 @@ namespace ReBuzz.Accessibility
         {
             RebuildConnections();
             RebuildParameters();
+            StateChanged?.Invoke();
         }
 
         void RebuildConnections()
         {
-            var selectedConnection = (connectionList.SelectedItem as ConnectionItem)?.Connection;
+            var selectedConnection = SelectedConnection;
+            bool hadFocus = connectionList.IsKeyboardFocusWithin;
             foreach (var c in connections) c.Dispose();
             connections.Clear();
 
@@ -380,12 +590,19 @@ namespace ReBuzz.Accessibility
             if (again != null) connectionList.SelectedItem = again;
             else if (connections.Count > 0) connectionList.SelectedIndex = 0;
 
+            // An empty ListBox is skipped by Tab; make the list itself a stop then,
+            // so the screen reader can say "Connections, list, empty".
+            connectionList.IsTabStop = connections.Count == 0;
+
+            if (hadFocus)
+                FocusPane(Pane.Connections);
+
             UpdateConnectionSliders();
         }
 
         void UpdateConnectionSliders()
         {
-            var c = (connectionList.SelectedItem as ConnectionItem)?.Connection;
+            var c = SelectedConnection;
             updatingConnectionSliders = true;
             try
             {
@@ -424,19 +641,24 @@ namespace ReBuzz.Accessibility
             foreach (var unsubscribe in parameterUnsubscribers) unsubscribe();
             parameterUnsubscribers.Clear();
             parameterPanel.Children.Clear();
+            lastFocusedParameter = null;
 
             var m = SelectedMachine;
             if (m == null)
             {
+                parameterGroup.Header = "Parameters";
                 parameterHeader.Text = "No machine selected";
                 return;
             }
+
+            parameterGroup.Header = $"Parameters of {m.Name}";
+            AutomationProperties.SetName(parameterGroup, $"Parameters of {m.Name}");
 
             int count = 0;
             foreach (var group in m.ParameterGroups)
             {
                 if (group.Type == ParameterGroupType.Input)
-                    continue;   // connection volume and pan live in the connections list
+                    continue;   // connection volume and pan live in the connections pane
 
                 int tracks = group.Type == ParameterGroupType.Track ? group.TrackCount : 1;
                 for (int track = 0; track < tracks; track++)
@@ -454,7 +676,7 @@ namespace ReBuzz.Accessibility
 
             parameterHeader.Text = count == 0
                 ? $"{m.Name} has no adjustable parameters."
-                : $"{m.Name}: {Describe.Count(count, "parameter")}. Arrows adjust, Page Up and Page Down in larger steps, Home and End for minimum and maximum.";
+                : $"{Describe.Count(count, "parameter")}. Arrows adjust, Page Up and Page Down in larger steps, Home and End for minimum and maximum. Escape returns to the machine list.";
         }
 
         static bool IsEditable(IParameter p) =>
@@ -482,6 +704,7 @@ namespace ReBuzz.Accessibility
             AutomationProperties.SetName(slider, name);
             if (!string.IsNullOrWhiteSpace(p.Description) && p.Description != p.Name)
                 AutomationProperties.SetHelpText(slider, p.Description);
+            slider.GotKeyboardFocus += (s, e) => lastFocusedParameter = slider;
 
             bool updatingFromMachine = false;
             slider.ValueChanged += (s, e) =>
@@ -518,15 +741,6 @@ namespace ReBuzz.Accessibility
             string desc = null;
             try { desc = p.DescribeValue(v); } catch { }
             return string.IsNullOrWhiteSpace(desc) ? v.ToString() : desc;
-        }
-
-        void FocusFirstParameter()
-        {
-            var first = parameterPanel.Children.OfType<DescribedSlider>().FirstOrDefault();
-            if (first != null)
-                first.Focus();
-            else
-                ScreenReader.Announce(parameterHeader.Text);
         }
 
         // ------------------------------------------------------------------ commands
@@ -590,7 +804,7 @@ namespace ReBuzz.Accessibility
             if (m == null)
                 return;
 
-            if (m.DLL?.Info?.Type == MachineType.Master)
+            if (IsMaster(m))
             {
                 ScreenReader.Announce("The master machine cannot be deleted");
                 return;
@@ -628,7 +842,7 @@ namespace ReBuzz.Accessibility
             var candidates = graph.Machines
                 .Where(other => other != m)
                 .Where(other => outgoing ? graph.CanConnectMachines(m, other) : graph.CanConnectMachines(other, m))
-                .OrderBy(other => other.DLL?.Info?.Type == MachineType.Master ? 0 : 1)
+                .OrderBy(other => IsMaster(other) ? 0 : 1)
                 .ThenBy(other => other.Name, StringComparer.CurrentCultureIgnoreCase)
                 .Select(other => new ChooserWindow.Choice(other.Name, other, Describe.MachineType(other)))
                 .ToList();
@@ -646,10 +860,25 @@ namespace ReBuzz.Accessibility
 
         void DisconnectSelected()
         {
-            if (connectionList.SelectedItem is ConnectionItem item)
-                graph.DisconnectMachines(item.Connection);
+            if (SelectedConnection is IMachineConnection c)
+                graph.DisconnectMachines(c);
             else
                 ScreenReader.Announce("No connection selected");
+        }
+
+        /// <summary>Follows the selected connection to the machine at its other end.</summary>
+        void GoToConnectedMachine()
+        {
+            if (connectionList.SelectedItem is not ConnectionItem item)
+                return;
+
+            var target = item.Incoming ? item.Connection.Source : item.Connection.Destination;
+            var targetItem = machines.FirstOrDefault(x => x.Machine == target);
+            if (targetItem == null)
+                return;
+
+            machineList.SelectedItem = targetItem;
+            FocusPane(Pane.Machines);
         }
 
         void ToggleSelected(Action<IMachine> toggle)
@@ -717,16 +946,16 @@ namespace ReBuzz.Accessibility
         sealed class ConnectionItem : INotifyPropertyChanged, IDisposable
         {
             public IMachineConnection Connection { get; }
-            readonly bool incoming;
+            public bool Incoming { get; }
 
-            public string Description => (incoming ? "Input " : "Output ") + Describe.Connection(Connection, incoming);
+            public string Description => (Incoming ? "Input " : "Output ") + Describe.Connection(Connection, Incoming);
 
             public event PropertyChangedEventHandler PropertyChanged;
 
             public ConnectionItem(IMachineConnection c, bool incoming)
             {
                 Connection = c;
-                this.incoming = incoming;
+                Incoming = incoming;
                 c.PropertyChanged += Connection_PropertyChanged;
             }
 

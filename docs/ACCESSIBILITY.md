@@ -14,6 +14,16 @@ Windows UI Automation notifications, so no screen reader specific add-on is need
 | Toolbar | Icon buttons get names from their tooltips (Play, Stop, Save...). BPM, TPB, Speed and Master volume are labelled. |
 | Status | View changes, play/stop/record/loop, BPM changes, machines added/removed, connections, mute/solo/bypass, song opened/saved, undo/redo. |
 
+## Finding commands
+
+Every action is in a menu, with its shortcut shown next to it:
+
+- **Machine menu** in the menu bar (Alt, then M): all machine list actions, "Machine list view" (Shift+F3) and "Speak status" (Shift+F1).
+- **Context menus**: Applications key or Shift+F10 on a machine or a connection.
+
+Shortcuts are speed-ups for the same commands. Insert is not used, because it is the NVDA and JAWS key
+(Insert still works as an extra for sighted users).
+
 ## Keys
 
 Global:
@@ -21,29 +31,33 @@ Global:
 | Key | Action |
 |---|---|
 | F2 / F3 / F4 | Pattern editor / machine view / sequence editor |
-| F5, F8, F7 | Play, stop, record |
+| F5, F6, F7, F8 | Play, play from cursor, record, stop |
 | **Shift+F1** | Speak status: view, song, playing, BPM, position, machine count |
 | **Shift+F3** | Switch between the machine list and the graphical machine view |
 
-Machine list:
+Machine list view (three panes: machines, connections, parameters):
 
 | Key | Action |
 |---|---|
+| Ctrl+Tab / Ctrl+Shift+Tab | Next / previous pane |
+| Tab / Shift+Tab | Every control in order, wrapping around |
+| Escape | Back to the machine list (from connections or parameters) |
 | Up/Down, first letter | Move between machines |
-| Insert | New machine (searchable list: type to filter, Enter to create) |
+| Ctrl+Shift+N | New machine (searchable list: type to filter, Enter to create) |
 | Delete | Delete machine |
 | Ctrl+R | Rename |
 | Ctrl+T / Ctrl+Shift+T | Connect output to... / connect input from... |
 | Ctrl+M / Ctrl+L / Ctrl+B | Mute / solo / bypass |
 | Ctrl+E | Edit the machine's patterns (creates pattern "00" if it has none) |
 | Ctrl+W | Open the machine's own window (plugin GUIs are often not accessible) |
-| Enter | Jump to the machine's parameter sliders |
-| Alt+M / Alt+O / Alt+A | Jump to machines / connections / parameters |
+| Enter | Go to the machine's parameter sliders |
 
-Connections list: Delete disconnects, Enter moves to the volume slider (Alt+V volume, Alt+P pan).
+Connections: Enter goes to volume and pan, Ctrl+G goes to the machine at the other end, Delete disconnects.
 
-Pattern editor: the editor's normal keys. Moving down a column says "row 5, C 4";
-moving to another column also says the column and track; Right/Left inside a field says the digit.
+Pattern editor: the editor's normal keys, plus **Shift+Enter** inserts a row and **Shift+Backspace**
+deletes one (screen reader safe alternatives to Insert and Delete). Moving down a column says
+"row 5, C 4"; moving to another column also says the column and track; Right/Left inside a field
+says the digit.
 
 ## Settings (Preferences, General)
 
