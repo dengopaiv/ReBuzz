@@ -211,7 +211,7 @@ StrokeThickness = "1" StrokeDashArray = "4, 4" SnapsToDevicePixels = "True" Fill
 
         </Grid>
 
-    <GridSplitter Grid.Row="1" Grid.ColumnSpan="3" ResizeBehavior="PreviousAndCurrent"  ShowsPreview="False" Height="4" VerticalAlignment="Center" HorizontalAlignment="Stretch" Background="Transparent"/>
+    <GridSplitter AutomationProperties.Name="Divider between sequence and pattern editor" Grid.Row="1" Grid.ColumnSpan="3" ResizeBehavior="PreviousAndCurrent"  ShowsPreview="False" Height="4" VerticalAlignment="Center" HorizontalAlignment="Stretch" Background="Transparent"/>
 
   </Grid>
 </UserControl>

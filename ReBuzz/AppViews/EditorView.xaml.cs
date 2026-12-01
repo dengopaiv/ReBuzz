@@ -306,6 +306,10 @@ namespace ReBuzz
                     editorBorder.Children.Add(control);
 
                 control.Visibility = Visibility.Visible;
+
+                // Screen readers: give the editor's labelled boxes their label text as names.
+                Dispatcher.BeginInvoke(new Action(() => BuzzGUI.Common.Accessibility.AutomationNaming.NameUnlabeledControls(this)),
+                    System.Windows.Threading.DispatcherPriority.ContextIdle);
             }
             else
             {

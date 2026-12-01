@@ -12,7 +12,7 @@ Windows UI Automation notifications, so no screen reader specific add-on is need
 | Machine parameters | One slider per global and track parameter. Sliders speak the machine's own value text (e.g. "0.13 s"), not raw numbers. |
 | Pattern editor (F2) | Cursor movement is spoken: column, track, row and value. Typed values are read back. |
 | Sequence editor (F4) | Cursor movement is spoken: track, "bar 3, tick 32", and what is there ("pattern 00, 16 ticks", "00 continues", "break", "empty"). Placed patterns, breaks, cleared and inserted bars are read back. Works in both the vertical and horizontal layout, and in the sequence pane of the pattern view. |
-| Toolbar | Icon buttons get names from their tooltips (Play, Stop, Save...). BPM, TPB, Speed and Master volume are labelled. |
+| Labels | Icon buttons get names from their tooltips (Play, Stop, Save...). Every box that has a label on screen ("Pattern:", "Beats:", "Wave:"...) gets that label as its name; tiny symbol buttons (+, C, X) get their tooltip. This runs for every view and for theme files. |
 | Status | View changes, play/stop/record/loop, BPM changes, machines added/removed, connections, mute/solo/bypass, song opened/saved, undo/redo. |
 
 ## Finding commands
@@ -128,4 +128,3 @@ Code:
 
 - Wavetable view, envelope editors, the graphical parameter window and most plugin GUIs.
 - Copy/paste of machines in the machine list.
-- Pattern view: the Machine, Pattern and Editor boxes above the pattern editor are not labelled yet.

@@ -74,8 +74,47 @@ namespace BuzzGUI.Common.Accessibility
             if (root == null)
                 return;
 
+            // Explicit labels first: <Label Target="x">Pattern:</Label> shows on screen but WPF
+            // does not give it to screen readers.
+            LinkLabels(root);
             Walk(root);
         }
+
+        static void LinkLabels(DependencyObject node)
+        {
+            int count = VisualTreeHelper.GetChildrenCount(node);
+            for (int i = 0; i < count; i++)
+            {
+                var child = VisualTreeHelper.GetChild(node, i);
+                if (child is Label label && label.Target is FrameworkElement target &&
+                    string.IsNullOrWhiteSpace(AutomationProperties.GetName(target)))
+                {
+                    var text = CleanLabel(TextOf(label.Content));
+                    if (!string.IsNullOrWhiteSpace(text))
+                        AutomationProperties.SetName(target, text);
+                }
+                LinkLabels(child);
+            }
+        }
+
+        /// <summary>"_Pattern:" -> "Pattern", ":Midi Edit" -> "Midi Edit".</summary>
+        static string CleanLabel(string? text)
+        {
+            if (string.IsNullOrWhiteSpace(text))
+                return string.Empty;
+            var t = Regex.Replace(text, "_(?!_)", "").Replace("__", "_");
+            return t.Trim().Trim(':').Trim();
+        }
+
+        /// <summary>Text of simple content: a string, or a Label / TextBlock / AccessText holding one.</summary>
+        static string? TextOf(object? content) => content switch
+        {
+            string s => s,
+            TextBlock tb => tb.Text,
+            AccessText at => at.Text,
+            Label l => TextOf(l.Content),
+            _ => null
+        };
 
         static void Walk(DependencyObject node)
         {
@@ -85,6 +124,14 @@ namespace BuzzGUI.Common.Accessibility
                 var child = VisualTreeHelper.GetChild(node, i);
                 if (child is FrameworkElement fe && NeedsName(fe))
                     NameElement(fe);
+
+                // A toolbar's overflow button (part of its template) appears when items don't fit.
+                if (child is ToolBar tb && tb.Template?.FindName("OverflowButton", tb) is ButtonBase overflow &&
+                    string.IsNullOrWhiteSpace(AutomationProperties.GetName(overflow)))
+                {
+                    AutomationProperties.SetName(overflow, "More toolbar items");
+                }
+
                 Walk(child);
             }
         }
@@ -100,9 +147,10 @@ namespace BuzzGUI.Common.Accessibility
             if (!string.IsNullOrWhiteSpace(AutomationProperties.GetName(fe)))
                 return false;
 
-            // Buttons with text content are already named by their text.
+            // Buttons with text content are already named by their text, except tiny symbol
+            // buttons ("+", "C", "X") that explain themselves only in a tooltip.
             if (fe is ContentControl cc && cc.Content is string s && !string.IsNullOrWhiteSpace(s))
-                return false;
+                return s.Trim().Length <= 3 && fe.ToolTip != null;
 
             return true;
         }
@@ -124,6 +172,17 @@ namespace BuzzGUI.Common.Accessibility
                     AutomationProperties.SetName(fe, tip.Trim());
                 }
                 return;
+            }
+
+            // A checkbox whose content is a Label or TextBlock ("Midi Edit").
+            if (fe is ContentControl content && !(content.Content is string))
+            {
+                var inner = CleanLabel(TextOf(content.Content));
+                if (!string.IsNullOrWhiteSpace(inner))
+                {
+                    AutomationProperties.SetName(fe, inner);
+                    return;
+                }
             }
 
             var label = PrecedingLabel(fe);
@@ -150,12 +209,12 @@ namespace BuzzGUI.Common.Accessibility
             string? text = panel.Children[index - 1] switch
             {
                 TextBlock tb => tb.Text,
-                Label l => l.Content as string,
+                Label l => TextOf(l.Content),
                 ContentControl c => c.Content as string,
                 _ => null
             };
 
-            return text?.Trim().TrimEnd(':').Trim();
+            return string.IsNullOrWhiteSpace(text) ? null : CleanLabel(text);
         }
 
         static string? BoundPropertyName(FrameworkElement fe)

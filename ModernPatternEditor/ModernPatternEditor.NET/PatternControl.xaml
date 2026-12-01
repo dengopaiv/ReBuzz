@@ -77,7 +77,7 @@
 -->
 
 		<Border Style="{DynamicResource PatEdElementBorderStyle}" Grid.Row="1" Grid.Column="0" Margin="4,4,0,4">
-			<ScrollViewer Name="rowNumberSV" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Visible">
+			<ScrollViewer Focusable="False" Name="rowNumberSV" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Visible">
 				<Grid Name="rowNumberSVGrid"> 
 					<Grid Name="rowNumberGrid"/>
 					<Rectangle Name="rowNumberCursorRowRectangle" Fill="{DynamicResource CursorLineBrush}" Height="1" HorizontalAlignment="Stretch" VerticalAlignment="Top" IsHitTestVisible="False" Visibility="Collapsed"/>
@@ -87,7 +87,7 @@
 		</Border>
 
 		<Border Style="{DynamicResource PatEdElementBorderStyle}"  Grid.Row="0" Grid.Column="1" Margin="4,4,4,0">
-			<ScrollViewer Name="headerSV" VerticalScrollBarVisibility="Visible" HorizontalScrollBarVisibility="Hidden"/>
+			<ScrollViewer Focusable="False" Name="headerSV" VerticalScrollBarVisibility="Visible" HorizontalScrollBarVisibility="Hidden"/>
 		</Border>
 
 

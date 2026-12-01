@@ -1305,6 +1305,10 @@ namespace ReBuzz
 
         private void ChangeActiveview()
         {
+            // Name unlabeled controls of the view being shown (labels, tooltips) once it is laid out.
+            Dispatcher.BeginInvoke(new Action(() => AutomationNaming.NameUnlabeledControls(contentGrid)),
+                System.Windows.Threading.DispatcherPriority.ContextIdle);
+
             borderEditor.Visibility = borderMachineView.Visibility = borderSequenceEditor.Visibility =
                 borderWavetable.Visibility = borderInfo.Visibility = borderAccessibleMachineView.Visibility = Visibility.Collapsed;
 

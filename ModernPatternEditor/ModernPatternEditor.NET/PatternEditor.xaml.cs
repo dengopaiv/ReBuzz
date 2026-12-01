@@ -476,6 +476,7 @@ namespace WDE.ModernPatternEditor
 
         public PatternEditor(IGUICallbacks cb)
         {
+            System.Windows.Automation.AutomationProperties.SetName(this, "Pattern editor");
             this.cb = cb;
             EditContext = new EditContext(this);
             SelectedStepsDown = 1;
