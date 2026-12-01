@@ -85,7 +85,10 @@ namespace ReBuzz.Accessibility
             switch (e.PropertyName)
             {
                 case "ActiveView":
-                    ScreenReader.Announce(Describe.View(buzz.ActiveView));
+                    // The sequence editor introduces itself when it gets focus (that happens first,
+                    // and a second announcement here would cut it off).
+                    if (buzz.ActiveView != BuzzView.SequenceView)
+                        ScreenReader.Announce(Describe.View(buzz.ActiveView));
                     break;
                 case "Playing":
                     ScreenReader.Announce(buzz.Playing ? "Play" : "Stop");

@@ -11,6 +11,7 @@ Windows UI Automation notifications, so no screen reader specific add-on is need
 | Connections | Listed per machine, with volume (dB) and pan sliders. |
 | Machine parameters | One slider per global and track parameter. Sliders speak the machine's own value text (e.g. "0.13 s"), not raw numbers. |
 | Pattern editor (F2) | Cursor movement is spoken: column, track, row and value. Typed values are read back. |
+| Sequence editor (F4) | Cursor movement is spoken: track, "bar 3, tick 32", and what is there ("pattern 00, 16 ticks", "00 continues", "break", "empty"). Placed patterns, breaks, cleared and inserted bars are read back. Works in both the vertical and horizontal layout, and in the sequence pane of the pattern view. |
 | Toolbar | Icon buttons get names from their tooltips (Play, Stop, Save...). BPM, TPB, Speed and Master volume are labelled. |
 | Status | View changes, play/stop/record/loop, BPM changes, machines added/removed, connections, mute/solo/bypass, song opened/saved, undo/redo. |
 
@@ -59,6 +60,29 @@ deletes one (screen reader safe alternatives to Insert and Delete). Moving down 
 "row 5, C 4"; moving to another column also says the column and track; Right/Left inside a field
 says the digit.
 
+## Sequence editor
+
+F4 opens it; the pattern view (F2) also has a sequence pane above the pattern editor
+(**Ctrl+Tab** switches between the two). Positions are spoken as bars counted from 1 plus the
+tick ("bar 3, tick 32"). Nothing is spoken by itself during playback; **Shift+F1** tells the
+current position.
+
+| Key | Action |
+|---|---|
+| Arrows | Move between bars and tracks (vertical layout: Up/Down = time; horizontal: Left/Right = time) |
+| Page Up / Page Down, Home / End | Bigger jumps, start / end |
+| A pattern's key (0-9, a-z...) | Place that pattern; the cursor moves past it |
+| , - _ . | Place break, mute, thru; clear |
+| Backspace | Clear the bar before the cursor |
+| **Shift+Enter** / **Shift+Backspace** | Insert / delete a bar in this track (Insert and Delete also work) |
+| Ctrl+I / Ctrl+D | Insert / delete a bar in all tracks |
+| Enter | Edit the pattern under the cursor |
+| Ctrl+M / Ctrl+L | Mute / solo the track |
+| **Applications key**, Shift+F10, Ctrl+Enter | Menu with every action and its key: Place Pattern (lists the track's patterns with their keys), Add Track, Delete Track, Set Start / End, time signature, copy and paste... |
+| Tab | Editor, Add track, Steps, Zoom, Patterns list, and back to the editor |
+
+Shift+Enter used to switch to the sequence view; F4 does that.
+
 ## Settings (Preferences, General)
 
 | Setting | Default | Meaning |
@@ -102,6 +126,6 @@ Code:
 
 ## Not yet accessible
 
-- Sequence editor (F4): custom drawn, no speech yet.
 - Wavetable view, envelope editors, the graphical parameter window and most plugin GUIs.
 - Copy/paste of machines in the machine list.
+- Pattern view: the Machine, Pattern and Editor boxes above the pattern editor are not labelled yet.

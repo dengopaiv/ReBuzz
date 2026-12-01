@@ -1405,6 +1405,7 @@ namespace ReBuzz
             };
 
             accessibilityAnnouncer = new AccessibilityAnnouncer(Buzz);
+            AutomationNaming.ExposeMenuShortcuts();
 
             accessibleMachineView = new AccessibleMachineView(Buzz);
             borderAccessibleMachineView.Child = accessibleMachineView;
@@ -1530,7 +1531,11 @@ namespace ReBuzz
             if (Buzz.Looping) parts.Add("looping");
             parts.Add($"{Buzz.BPM} BPM, {Buzz.TPB} ticks per beat");
             var song = Buzz.SongCore;
-            parts.Add($"position {song.PlayPosition}, loop {song.LoopStart} to {song.LoopEnd}, song end {song.SongEnd}");
+            var tsl = BuzzGUI.SequenceEditor.SequenceEditor.ViewSettings?.TimeSignatureList;
+            parts.Add("position " + BuzzGUI.SequenceEditor.SequenceCursorSpeech.PositionText(tsl, song.PlayPosition));
+            parts.Add("loop from " + BuzzGUI.SequenceEditor.SequenceCursorSpeech.PositionText(tsl, song.LoopStart) +
+                      " to " + BuzzGUI.SequenceEditor.SequenceCursorSpeech.PositionText(tsl, song.LoopEnd));
+            parts.Add("song end " + BuzzGUI.SequenceEditor.SequenceCursorSpeech.PositionText(tsl, song.SongEnd));
             parts.Add(Describe.Count(song.Machines.Count, "machine"));
             return string.Join(". ", parts);
         }

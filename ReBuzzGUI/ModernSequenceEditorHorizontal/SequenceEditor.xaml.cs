@@ -428,6 +428,168 @@ namespace WDE.ModernSequenceEditorHorizontal
         IPattern CursorPattern { get { return GetPatternAt(cursorElement.Time, cursorElement.Row); } }
 
         static ViewSettings viewSettings;
+        // Screen reader support (see BuzzGUI.SequenceEditor.SequenceCursorSpeech)
+        BuzzGUI.SequenceEditor.SequenceCursorSpeech speech;
+        DateTime focusLeftAt = DateTime.MinValue;
+
+        // ---- Editing commands for the context menu, so every action can be found without knowing the keys.
+        public ICommand PlaceEventCommand { get; private set; }
+        public ICommand InsertBarCommand { get; private set; }
+        public ICommand DeleteBarCommand { get; private set; }
+        public ICommand EditPatternCommand { get; private set; }
+        public ICommand MuteTrackCommand { get; private set; }
+        public ICommand SoloTrackCommand { get; private set; }
+
+        /// <summary>"Place Pattern" submenu: the selected track's patterns with the key that places them.</summary>
+        public IEnumerable<MenuItemVM> PlacePatternMenuItems
+        {
+            get
+            {
+                if (SelectedTrackHeader == null)
+                    return Enumerable.Empty<MenuItemVM>();
+                return SelectedTrackHeader.PatternList
+                    .Select(i => new MenuItemVM { Text = i.Pattern.Name, GestureText = i.Char.ToString(), Command = PlaceEventCommand, CommandParameter = i.Pattern })
+                    .ToList();
+            }
+        }
+
+        /// <summary>Same as typing a pattern key (or , - _ .): writes the event, moves on, speaks what was written.</summary>
+        void PlaceEvent(object what)
+        {
+            if (SelectedSequence == null)
+                return;
+
+            int editTime = CursorTime, editTrack = CursorRow;
+            using (speech.Suppress())
+            {
+                switch (what)
+                {
+                    case IPattern p:
+                        Do(new SetEventAction(SelectedSequence, CursorTime, new SequenceEvent(SequenceEventType.PlayPattern, p)));
+                        MoveCursor(CursorTime + p.Length, CursorRow);
+                        break;
+                    case "Break":
+                        Do(new SetEventAction(SelectedSequence, CursorTime, new SequenceEvent(SequenceEventType.Break)));
+                        MoveCursorDelta(1, 0, int.MaxValue, false);
+                        break;
+                    case "Mute":
+                        Do(new SetEventAction(SelectedSequence, CursorTime, new SequenceEvent(SequenceEventType.Mute)));
+                        MoveCursorDelta(1, 0, int.MaxValue, false);
+                        break;
+                    case "Thru":
+                        Do(new SetEventAction(SelectedSequence, CursorTime, new SequenceEvent(SequenceEventType.Thru)));
+                        MoveCursorDelta(1, 0, int.MaxValue, false);
+                        break;
+                    case "Clear":
+                        Do(new ClearAction(SelectedSequence, CursorTime, CursorSpan));
+                        MoveCursorDelta(1, 0, int.MaxValue, false);
+                        break;
+                }
+            }
+            speech.Entered(editTrack, editTime, CursorTime);
+        }
+
+        void CreateAccessibleCommands()
+        {
+            PlaceEventCommand = new SimpleCommand { CanExecuteDelegate = x => SelectedSequence != null, ExecuteDelegate = PlaceEvent };
+            InsertBarCommand = new SimpleCommand
+            {
+                CanExecuteDelegate = x => SelectedSequence != null,
+                ExecuteDelegate = x =>
+                {
+                    Do(new InsertOrDeleteAction(SelectedSequence, CursorTime, CursorSpan, true));
+                    speech.InsertedOrDeleted(CursorRow, CursorTime, false, false);
+                }
+            };
+            DeleteBarCommand = new SimpleCommand
+            {
+                CanExecuteDelegate = x => SelectedSequence != null,
+                ExecuteDelegate = x =>
+                {
+                    Do(new InsertOrDeleteAction(SelectedSequence, CursorTime, CursorSpan, false));
+                    speech.InsertedOrDeleted(CursorRow, CursorTime, true, false);
+                }
+            };
+            EditPatternCommand = new SimpleCommand
+            {
+                CanExecuteDelegate = x => SelectedSequence != null && SelectPatternCommand.CanExecute(null),
+                ExecuteDelegate = x => SelectPatternCommand.Execute(null)
+            };
+            MuteTrackCommand = new SimpleCommand
+            {
+                CanExecuteDelegate = x => SelectedSequence != null,
+                ExecuteDelegate = x => SelectedSequence.Machine.IsMuted ^= true
+            };
+            SoloTrackCommand = new SimpleCommand
+            {
+                CanExecuteDelegate = x => SelectedSequence != null,
+                ExecuteDelegate = x => SelectedSequence.Machine.IsSoloed ^= true
+            };
+
+            // Refresh the Place Pattern submenu each time the context menu opens.
+            mainGrid.ContextMenu.Opened += (sender, e) => PropertyChanged.Raise(this, "PlacePatternMenuItems");
+        }
+
+        void InitScreenReaderSupport()
+        {
+            // Tab goes editor -> Add track -> Steps -> Zoom (-> Patterns) and wraps back to the editor.
+            // (A container is not part of its own Tab cycle in WPF, so this is done by hand.)
+            this.PreviewKeyDown += (sender, e) =>
+            {
+                if (e.Key != Key.Tab || (Keyboard.Modifiers != ModifierKeys.None && Keyboard.Modifiers != ModifierKeys.Shift))
+                    return;
+
+                bool back = Keyboard.Modifiers == ModifierKeys.Shift;
+                if (Keyboard.FocusedElement == this)
+                {
+                    MoveFocus(new TraversalRequest(back ? FocusNavigationDirection.Last : FocusNavigationDirection.First));
+                }
+                else if (Keyboard.FocusedElement is UIElement current)
+                {
+                    current.MoveFocus(new TraversalRequest(back ? FocusNavigationDirection.Previous : FocusNavigationDirection.Next));
+                    if (!IsKeyboardFocusWithin || Keyboard.FocusedElement == current)
+                        Focus();    // wrapped around: back to the editor, which says where the cursor is
+                }
+                e.Handled = true;
+            };
+
+            CreateAccessibleCommands();
+            speech = new BuzzGUI.SequenceEditor.SequenceCursorSpeech(this, () => song,
+                () => BuzzGUI.SequenceEditor.SequenceEditor.ViewSettings?.TimeSignatureList);
+
+            // Focus coming back to the editor from one of its own controls (Shift+Tab from Add track):
+            // focus never left the editor, so say where the cursor is here.
+            this.GotKeyboardFocus += (sender, e) =>
+            {
+                if (e.NewFocus == this && e.OldFocus is DependencyObject old && old != this && IsAncestorOf(old))
+                {
+                    speech.Reset();
+                    speech.CursorMoved(CursorRow, CursorTime);
+                }
+            };
+
+            this.IsKeyboardFocusWithinChanged += (sender, e) =>
+            {
+                if ((bool)e.NewValue)
+                {
+                    // Coming back from a menu or dialog: just say where we are.
+                    if ((DateTime.Now - focusLeftAt).TotalSeconds < 5)
+                    {
+                        speech.Reset();
+                        speech.CursorMoved(CursorRow, CursorTime);
+                    }
+                    else
+                    {
+                        speech.SpeakFull(CursorRow, CursorTime);
+                    }
+                }
+                else
+                {
+                    focusLeftAt = DateTime.Now;
+                }
+            };
+        }
+
         public static ViewSettings ViewSettings
         {
             get
@@ -592,6 +754,7 @@ namespace WDE.ModernSequenceEditorHorizontal
 
             if (rd != null) this.Resources.MergedDictionaries.Add(rd);
             InitializeComponent();
+            InitScreenReaderSupport();
 
             PropertyChanged.Raise(this, "AllowNewWindow");
 
@@ -733,6 +896,19 @@ namespace WDE.ModernSequenceEditorHorizontal
 
             this.PreviewKeyDown += (sender, e) =>
             {
+                // Context menu from the keyboard. Before the "no track" check, so that an empty song
+                // can still get its first track (Add Track is in this menu).
+                if (e.Key == Key.Apps ||
+                    (e.Key == Key.System && e.SystemKey == Key.F10 && Keyboard.Modifiers == ModifierKeys.Shift) ||
+                    (e.Key == Key.Return && Keyboard.Modifiers == ModifierKeys.Control))
+                {
+                    mainGrid.ContextMenu.DataContext = this;
+                    mainGrid.ContextMenu.PlacementTarget = cursorElement;
+                    mainGrid.ContextMenu.IsOpen = true;
+                    e.Handled = true;
+                    return;
+                }
+
                 if (SelectedSequence == null) return;
 
                 if (HoldSequenceEventHelper.IsHolding)
@@ -813,11 +989,13 @@ namespace WDE.ModernSequenceEditorHorizontal
                     if (e.Key == Key.Insert)
                     {
                         Do(new InsertOrDeleteAction(SelectedSequence, CursorTime, CursorSpan, true));
+                        speech.InsertedOrDeleted(CursorRow, CursorTime, false, false);
                         e.Handled = true;
                     }
                     else if (e.Key == Key.Delete)
                     {
                         Do(new InsertOrDeleteAction(SelectedSequence, CursorTime, CursorSpan, false));
+                        speech.InsertedOrDeleted(CursorRow, CursorTime, true, false);
                         e.Handled = true;
                     }
                     else if (e.Key == Key.Return)
@@ -828,8 +1006,12 @@ namespace WDE.ModernSequenceEditorHorizontal
                     else if (e.Key == Key.Back)
                     {
                         int oldct = CursorTime;
-                        MoveCursorDelta(-1, 0, int.MaxValue, false);
-                        if (CursorTime < oldct) Do(new ClearAction(SelectedSequence, CursorTime, CursorSpan));
+                        using (speech.Suppress())
+                        {
+                            MoveCursorDelta(-1, 0, int.MaxValue, false);
+                            if (CursorTime < oldct) Do(new ClearAction(SelectedSequence, CursorTime, CursorSpan));
+                        }
+                        if (CursorTime < oldct) speech.Cleared(CursorRow, CursorTime);
                         e.Handled = true;
                     }
                 }
@@ -838,7 +1020,14 @@ namespace WDE.ModernSequenceEditorHorizontal
                 {
                     if (e.Key == Key.Return)
                     {
-                        song.Buzz.ActiveView = BuzzView.SequenceView;
+                        Do(new InsertOrDeleteAction(SelectedSequence, CursorTime, CursorSpan, true));
+                        speech.InsertedOrDeleted(CursorRow, CursorTime, false, false);
+                        e.Handled = true;
+                    }
+                    else if (e.Key == Key.Back)
+                    {
+                        Do(new InsertOrDeleteAction(SelectedSequence, CursorTime, CursorSpan, false));
+                        speech.InsertedOrDeleted(CursorRow, CursorTime, true, false);
                         e.Handled = true;
                     }
                     else if (e.Key == Key.OemComma)
@@ -888,35 +1077,41 @@ namespace WDE.ModernSequenceEditorHorizontal
 
             this.PreviewTextInput += (sender, e) =>
             {
-                if (e.Text.Length == 1 && SelectedTrackHeader != null)
+                int editTime = CursorTime, editTrack = CursorRow;
+                using (speech.Suppress())
                 {
-                    var p = SelectedTrackHeader.GetPatternByChar(e.Text[0]);
-                    if (p != null)
+                    if (e.Text.Length == 1 && SelectedTrackHeader != null)
                     {
-                        Do(new SetEventAction(SelectedSequence, CursorTime, new SequenceEvent(SequenceEventType.PlayPattern, p)));
-                        MoveCursor(CursorTime + CursorPattern.Length, CursorRow);
-                    }
-                    else if (e.Text[0] == ',')
-                    {
-                        Do(new SetEventAction(SelectedSequence, CursorTime, new SequenceEvent(SequenceEventType.Break)));
-                        MoveCursorDelta(1, 0, int.MaxValue, false);
-                    }
-                    else if (e.Text[0] == '-')
-                    {
-                        Do(new SetEventAction(SelectedSequence, CursorTime, new SequenceEvent(SequenceEventType.Mute)));
-                        MoveCursorDelta(1, 0, int.MaxValue, false);
-                    }
-                    else if (e.Text[0] == '_')
-                    {
-                        Do(new SetEventAction(SelectedSequence, CursorTime, new SequenceEvent(SequenceEventType.Thru)));
-                        MoveCursorDelta(1, 0, int.MaxValue, false);
-                    }
-                    else if (e.Text[0] == '.')
-                    {
-                        Do(new ClearAction(SelectedSequence, CursorTime, CursorSpan));
-                        MoveCursorDelta(1, 0, int.MaxValue, false);
+                        var p = SelectedTrackHeader.GetPatternByChar(e.Text[0]);
+                        if (p != null)
+                        {
+                            Do(new SetEventAction(SelectedSequence, CursorTime, new SequenceEvent(SequenceEventType.PlayPattern, p)));
+                            MoveCursor(CursorTime + CursorPattern.Length, CursorRow);
+                        }
+                        else if (e.Text[0] == ',')
+                        {
+                            Do(new SetEventAction(SelectedSequence, CursorTime, new SequenceEvent(SequenceEventType.Break)));
+                            MoveCursorDelta(1, 0, int.MaxValue, false);
+                        }
+                        else if (e.Text[0] == '-')
+                        {
+                            Do(new SetEventAction(SelectedSequence, CursorTime, new SequenceEvent(SequenceEventType.Mute)));
+                            MoveCursorDelta(1, 0, int.MaxValue, false);
+                        }
+                        else if (e.Text[0] == '_')
+                        {
+                            Do(new SetEventAction(SelectedSequence, CursorTime, new SequenceEvent(SequenceEventType.Thru)));
+                            MoveCursorDelta(1, 0, int.MaxValue, false);
+                        }
+                        else if (e.Text[0] == '.')
+                        {
+                            Do(new ClearAction(SelectedSequence, CursorTime, CursorSpan));
+                            MoveCursorDelta(1, 0, int.MaxValue, false);
+                        }
                     }
                 }
+                if (CursorTime != editTime)
+                    speech.Entered(editTrack, editTime, CursorTime);
             };
 
 
@@ -1051,6 +1246,7 @@ namespace WDE.ModernSequenceEditorHorizontal
                         if (song.LoopEnd >= CursorBottomTime) Do(new SetMarkerAction(song, SongMarkers.LoopEnd, song.LoopEnd + CursorSpan));
                         if (song.LoopStart >= CursorBottomTime) Do(new SetMarkerAction(song, SongMarkers.LoopStart, song.LoopStart + CursorSpan));
                     }
+                    speech.InsertedOrDeleted(CursorRow, CursorTime, false, true);
 
                     cursorElement.Update();
                 }
@@ -1072,6 +1268,7 @@ namespace WDE.ModernSequenceEditorHorizontal
                         if (song.SongEnd > CursorBottomTime) Do(new SetMarkerAction(song, SongMarkers.SongEnd, song.SongEnd - CursorSpan));
                         if (song.LoopStart > CursorBottomTime) Do(new SetMarkerAction(song, SongMarkers.LoopStart, song.LoopStart - CursorSpan));
                     }
+                    speech.InsertedOrDeleted(CursorRow, CursorTime, true, true);
 
                     cursorElement.Update();
                 }
@@ -1800,6 +1997,7 @@ namespace WDE.ModernSequenceEditorHorizontal
             }
 
             MainSeqenceEditor.MoveCursorMain(cursorElement.Time, cursorElement.Row);
+            speech?.CursorMoved(CursorRow, CursorTime);
         }
 
         void MoveCursorDelta(int dx, int dy, int maxx, bool select)
@@ -1822,6 +2020,7 @@ namespace WDE.ModernSequenceEditorHorizontal
                 selectionLayer.UpdateSelect(new Point(CursorTime, CursorRow));
 
             MainSeqenceEditor.MoveCursorMain(cursorElement.Time, cursorElement.Row);
+            speech?.CursorMoved(CursorRow, CursorTime);
         }
 
         public void UpdateSelectedRow()

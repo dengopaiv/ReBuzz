@@ -26,6 +26,7 @@
 -->
 					<Style x:Key="ContextMenuItemStyle">
 						<Setter Property="MenuItem.Header" Value="{Binding Text}"/>
+						<Setter Property="MenuItem.InputGestureText" Value="{Binding GestureText}"/>
 						<Setter Property="MenuItem.Command" Value="{Binding Command}" />
 						<Setter Property="MenuItem.CommandParameter" Value="{Binding CommandParameter}" />
 						<Setter Property="MenuItem.Margin" Value="2,0,0,0"/>
@@ -74,6 +75,20 @@
       
       <Grid.ContextMenu>
         <ContextMenu>
+          <!-- Editing actions (screen reader support: every action findable in a menu, keys shown as speed-ups) -->
+          <MenuItem Header="_Place Pattern" ItemsSource="{Binding PlacePatternMenuItems}" ItemContainerStyle="{StaticResource ContextMenuItemStyle}"/>
+          <MenuItem Header="Place _Break" InputGestureText="," Command="{Binding PlaceEventCommand}" CommandParameter="Break"/>
+          <MenuItem Header="Place _Mute" InputGestureText="-" Command="{Binding PlaceEventCommand}" CommandParameter="Mute"/>
+          <MenuItem Header="Place T_hru" InputGestureText="Shift+-" Command="{Binding PlaceEventCommand}" CommandParameter="Thru"/>
+          <MenuItem Header="_Clear" InputGestureText="." Command="{Binding PlaceEventCommand}" CommandParameter="Clear"/>
+          <Separator/>
+          <MenuItem Header="_Insert Bar" InputGestureText="Shift+Enter" Command="{Binding InsertBarCommand}"/>
+          <MenuItem Header="_Delete Bar" InputGestureText="Shift+Backspace" Command="{Binding DeleteBarCommand}"/>
+          <Separator/>
+          <MenuItem Header="_Edit Pattern" InputGestureText="Enter" Command="{Binding EditPatternCommand}"/>
+          <MenuItem Header="Mu_te Track" InputGestureText="Ctrl+M" Command="{Binding MuteTrackCommand}"/>
+          <MenuItem Header="_Solo Track" InputGestureText="Ctrl+L" Command="{Binding SoloTrackCommand}"/>
+          <Separator/>
           <MenuItem Header="Add Track" InputGestureText="Ctrl+Return" ItemsSource="{Binding MachineList}" ItemContainerStyle="{StaticResource ContextMenuItemStyle}"/>
           <MenuItem Header="Delete Track" InputGestureText="Ctrl+Del" Command="{Binding DeleteTrackCommand}"/>
           <MenuItem Header="Move Track Left" InputGestureText="Ctrl+Left" Command="{Binding MoveTrackLeftCommand}"/>
@@ -125,17 +140,17 @@
         <ColumnDefinition Width="120"/>
       </Grid.ColumnDefinitions>
             <StackPanel>
-                <Button HorizontalAlignment="Right" Width="15" Margin="2" Padding="0" Content="+" Click="AddTrackButtonClick">
+                <Button AutomationProperties.Name="Add track" HorizontalAlignment="Right" Width="15" Margin="2" Padding="0" Content="+" Click="AddTrackButtonClick">
                     <Button.ContextMenu>
                         <ContextMenu Name="addTrackButtonContextMenu" ItemsSource="{Binding MachineList}" ItemContainerStyle="{StaticResource ContextMenuItemStyle}"/>
                     </Button.ContextMenu>
                 </Button>
  
-                    <ComboBox Grid.Column="1" Name="cbSteps" HorizontalAlignment="Right" VerticalAlignment="Top" Height="20" Width="40" Margin="2" FontSize="12">
+                    <ComboBox AutomationProperties.Name="Steps" Grid.Column="1" Name="cbSteps" HorizontalAlignment="Right" VerticalAlignment="Top" Height="20" Width="40" Margin="2" FontSize="12">
                     </ComboBox>
             </StackPanel>
             <Border Margin="4,4,0,0" Grid.Row="1" Grid.Column="0" BorderBrush="{StaticResource SeqEdBorderBrush}" BorderThickness="1">
-        <ScrollViewer Name="timelineSV" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Hidden">
+        <ScrollViewer Focusable="False" Name="timelineSV" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Hidden">
           <l:TimelineElement x:Name="timeLineElement" HorizontalAlignment="Left" VerticalAlignment="Top"/>
         </ScrollViewer>
 				<Border.Style>
@@ -150,7 +165,7 @@
 				</Border.Style>
 			</Border>
       <Border Name="trackHeaderViewBorder" Margin="4,4,4,0" Grid.Row="0" Grid.Column="1" BorderBrush="{StaticResource SeqEdBorderBrush}" BorderThickness="1" VerticalAlignment="Top">
-        <ScrollViewer Name="trackHeaderSV" VerticalScrollBarVisibility="Visible" HorizontalScrollBarVisibility="Hidden">
+        <ScrollViewer Focusable="False" Name="trackHeaderSV" VerticalScrollBarVisibility="Visible" HorizontalScrollBarVisibility="Hidden">
           <StackPanel Name="trackHeaderStack" HorizontalAlignment="Left" Orientation="Horizontal"/>
         </ScrollViewer>
 				<Border.Style>
@@ -165,8 +180,8 @@
 				</Border.Style>
 			</Border>
       <Border Name="trackViewBorder" Margin="4,4,4,0" Grid.Row="1" Grid.Column="1" BorderBrush="{StaticResource SeqEdBorderBrush}" BorderThickness="1" VerticalAlignment="Top">
-        <ScrollViewer Name="trackSV" VerticalScrollBarVisibility="Visible" HorizontalScrollBarVisibility="Visible" >
-          <Grid Name="trackViewGrid" Focusable="True" Background="Transparent">
+        <ScrollViewer Focusable="False" Name="trackSV" VerticalScrollBarVisibility="Visible" HorizontalScrollBarVisibility="Visible" >
+          <Grid Name="trackViewGrid" Focusable="True" KeyboardNavigation.IsTabStop="False" Background="Transparent">
             <Canvas Name="bgMarkerCanvas" IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Top" CacheMode="BitmapCache" >
             </Canvas>
             <StackPanel Name="trackStack" HorizontalAlignment="Left" VerticalAlignment="Top" Focusable="False" Orientation="Horizontal"/>
@@ -195,7 +210,7 @@
 			</Border>
 
           <Border Margin="4,4,4,0" Grid.Row="0" Grid.Column="1" Grid.RowSpan="2" BorderBrush="Transparent" BorderThickness="1">
-                <ScrollViewer Name="markerSV" VerticalScrollBarVisibility="Hidden"  HorizontalScrollBarVisibility="Hidden" IsHitTestVisible="False" HorizontalAlignment="Left">
+                <ScrollViewer Focusable="False" Name="markerSV" VerticalScrollBarVisibility="Hidden"  HorizontalScrollBarVisibility="Hidden" IsHitTestVisible="False" HorizontalAlignment="Left">
           <Canvas Name="markerCanvas" HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False">
                         <l:MarkerControl x:Name="loopStartMarker"/>
             <l:MarkerControl x:Name="loopEndMarker"/>
@@ -206,10 +221,10 @@
       </Border>
       
       <Viewbox Grid.Column="2" Margin="0,4,4,0">
-            <Slider Name="zoomSlider" Width="140" Minimum="0.25" Maximum="7.75" Value="{Binding Path=ZoomLevel}" TickFrequency="0.25" IsSnapToTickEnabled="True" />
+            <Slider AutomationProperties.Name="Zoom" Name="zoomSlider" Width="140" Minimum="0.25" Maximum="7.75" Value="{Binding Path=ZoomLevel}" TickFrequency="0.25" IsSnapToTickEnabled="True" />
       </Viewbox>
 
-      <ListBox Grid.Column="2" Grid.Row="1" Margin="0,4,4,0" Name="patternListBox" ItemTemplate="{StaticResource PatternListBoxItemTemplate}" ItemContainerStyle="{StaticResource PatternListBoxItemContainerStyle}"/>
+      <ListBox Grid.Column="2" Grid.Row="1" Margin="0,4,4,0" Name="patternListBox" AutomationProperties.Name="Patterns" AutomationProperties.HelpText="The key in front of each pattern places it in the sequence" ItemTemplate="{StaticResource PatternListBoxItemTemplate}" ItemContainerStyle="{StaticResource PatternListBoxItemContainerStyle}"/>
       
     </Grid>
 

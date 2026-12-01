@@ -25,6 +25,50 @@ namespace BuzzGUI.Common.Accessibility
     {
         static readonly Regex ShortcutInParens = new Regex(@"^(?<name>.*?)\s*\((?<key>[^()]*)\)\s*$");
 
+        static bool menuShortcutsRegistered;
+
+        /// <summary>
+        /// WPF shows a menu item's InputGestureText ("Ctrl+N") on screen but does not expose it to
+        /// UI Automation, so screen readers never announce menu shortcuts. This copies it into
+        /// AutomationProperties.AcceleratorKey for every MenuItem in the application. Call once.
+        /// </summary>
+        public static void ExposeMenuShortcuts()
+        {
+            if (menuShortcutsRegistered)
+                return;
+            menuShortcutsRegistered = true;
+
+            // When a context menu or a submenu opens, its item containers exist (or are about to):
+            // copy the shown shortcut of each item into the automation property.
+            EventManager.RegisterClassHandler(typeof(ContextMenu), ContextMenu.OpenedEvent,
+                new RoutedEventHandler((sender, e) => CopyShortcutsLater(sender as ItemsControl)));
+            EventManager.RegisterClassHandler(typeof(MenuItem), MenuItem.SubmenuOpenedEvent,
+                new RoutedEventHandler((sender, e) => CopyShortcutsLater(sender as ItemsControl)));
+        }
+
+        static void CopyShortcutsLater(ItemsControl? menu)
+        {
+            if (menu == null)
+                return;
+            CopyShortcuts(menu);
+            // Containers of a just-opened popup can be generated a moment later.
+            menu.Dispatcher.BeginInvoke(new System.Action(() => CopyShortcuts(menu)), System.Windows.Threading.DispatcherPriority.Loaded);
+            menu.Dispatcher.BeginInvoke(new System.Action(() => CopyShortcuts(menu)), System.Windows.Threading.DispatcherPriority.ContextIdle);
+        }
+
+        static void CopyShortcuts(ItemsControl menu)
+        {
+            for (int i = 0; i < menu.Items.Count; i++)
+            {
+                var mi = menu.Items[i] as MenuItem ?? menu.ItemContainerGenerator.ContainerFromIndex(i) as MenuItem;
+                if (mi != null && !string.IsNullOrWhiteSpace(mi.InputGestureText) &&
+                    string.IsNullOrEmpty(AutomationProperties.GetAcceleratorKey(mi)))
+                {
+                    AutomationProperties.SetAcceleratorKey(mi, mi.InputGestureText);
+                }
+            }
+        }
+
         public static void NameUnlabeledControls(DependencyObject root)
         {
             if (root == null)

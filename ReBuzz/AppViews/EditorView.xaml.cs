@@ -140,6 +140,20 @@ namespace ReBuzz
             DataContext = this;
             InitializeComponent();
 
+            // Ctrl+Tab / Ctrl+Shift+Tab switch between the sequence pane and the pattern editor
+            // (Tab itself moves between tracks in the pattern editor). Both announce themselves.
+            PreviewKeyDown += (sender, e) =>
+            {
+                if (e.Key == Key.Tab && (Keyboard.Modifiers == ModifierKeys.Control || Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift)))
+                {
+                    if (sequenceEditor != null && sequenceEditor.IsKeyboardFocusWithin)
+                        FocusEditor();
+                    else
+                        FocusSequenceEditor();
+                    e.Handled = true;
+                }
+            };
+
             ReBuzz.Song.MachineRemoved += (m) =>
             {
                 var mc = m as MachineCore;
@@ -329,7 +343,8 @@ namespace ReBuzz
 
         internal void FocusSequenceEditor()
         {
-            gridEditorView.RowDefinitions[0].Focus();
+            // (Used to call Focus() on a RowDefinition, which cannot take focus.)
+            sequenceEditor?.Focus();
         }
 
         internal void Clear()
