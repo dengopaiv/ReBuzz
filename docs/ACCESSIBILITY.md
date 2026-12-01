@@ -61,6 +61,10 @@ Needs Visual Studio 2022 or newer with the "C++ MFC for latest build tools" comp
 msbuild ReBuzz.x64.slnf -restore -p:Configuration=Release -p:Platform=x64
 ```
 
+Or run `.\build-dist.ps1`: it builds the same way and keeps the latest runnable build in
+`dist\` (not in git). Start ReBuzz from `dist\ReBuzz.exe`; `dist\BUILD-INFO.txt` says which
+commit it was built from. `.\build-dist.ps1 -NoBuild` only refreshes `dist` from the last build.
+
 `ReBuzz.x64.slnf` leaves out:
 - `ReBuzzEngine32` (32-bit bridge). Without it 32-bit Buzz machines are skipped; ReBuzz logs a warning and keeps running.
 - `ReBuzzPatternXP` (optional native pattern editor; its submodule uses `std::tr1`, which the newest MSVC no longer has).

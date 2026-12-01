@@ -398,3 +398,6 @@ FodyWeavers.xsd
 *.sln.iml
 /.NCrunch_ReBuzz
 /ReBuzz.v3.ncrunchsolution
+
+# Local runnable build (see build-dist.ps1)
+/dist/
