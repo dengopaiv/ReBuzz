@@ -54,6 +54,7 @@ namespace ReBuzz
         // Screen reader support
         AccessibilityAnnouncer accessibilityAnnouncer;
         AccessibleMachineView accessibleMachineView;
+        AccessibleWavetable accessibleWavetable;
         bool accessibleMachineViewEnabled;
         IEnumerable<MenuItemVM> machineMenus;
         readonly List<(MenuItemVM item, ViewCommand command)> machineMenuCheckables = new();
@@ -267,6 +268,7 @@ namespace ReBuzz
                 WavetableControl = Utils.GetUserControlXAML<UserControl>(Buzz.Theme.WavetableView.Source, buzzPath);
                 WavetableControl.DataContext = WavetableVM;
                 WavetableVM.Wavetable = song.Wavetable;
+                accessibleWavetable = new AccessibleWavetable(WavetableControl, WavetableVM);
 
                 // Info view
                 InfoView = new InfoView(Buzz);
@@ -285,7 +287,7 @@ namespace ReBuzz
                 // Load ToolBar
                 ToolBarVM = new ToolBarVM();
                 ToolBarVM.Buzz = Buzz;
-                ToolBarVM.ExtraMenus = machineMenus;
+                ToolBarVM.ExtraMenus = ExtraMenus();
                 ToolBarVM.Song = song;
                 ToolBarControl = Common.Utils.GetUserControlXAML<UserControl>(Buzz.Theme.ToolBar.Source, buzzPath);
                 ToolBarControl.DataContext = ToolBarVM;
@@ -583,6 +585,8 @@ namespace ReBuzz
                             {
                                 if (WavetableVM.CopyCommand.CanExecute(null))
                                     WavetableVM.CopyCommand.Execute(null);
+                                else
+                                    accessibleWavetable?.CopySelectedWave();
                             }
                             else if (cmd == BuzzCommand.Cut)
                             {
@@ -593,16 +597,22 @@ namespace ReBuzz
                             {
                                 if (WavetableVM.PasteCommand.CanExecute(null))
                                     WavetableVM.PasteCommand.Execute(null);
+                                else
+                                    accessibleWavetable?.PasteIntoSelectedWave();
                             }
                             else if (cmd == BuzzCommand.Undo)
                             {
-                                if (WavetableVM.UndoCommand.CanExecute(null))
+                                bool can = WavetableVM.UndoCommand.CanExecute(null);
+                                if (can)
                                     WavetableVM.UndoCommand.Execute(null);
+                                ScreenReader.Announce(can ? "Undo. " + accessibleWavetable?.DescribeSelectedWave() : "Nothing to undo");
                             }
                             else if (cmd == BuzzCommand.Redo)
                             {
-                                if (WavetableVM.RedoCommand.CanExecute(null))
+                                bool can = WavetableVM.RedoCommand.CanExecute(null);
+                                if (can)
                                     WavetableVM.RedoCommand.Execute(null);
+                                ScreenReader.Announce(can ? "Redo. " + accessibleWavetable?.DescribeSelectedWave() : "Nothing to redo");
                             }
                         }
                         break;
@@ -1202,6 +1212,7 @@ namespace ReBuzz
             WavetableControl = Utils.GetUserControlXAML<UserControl>(Buzz.Theme.WavetableView.Source, buzzPath);
             WavetableControl.DataContext = WavetableVM;
             WavetableVM.Wavetable = song.Wavetable;
+            accessibleWavetable = new AccessibleWavetable(WavetableControl, WavetableVM);
 
             // Info view
             InfoView = new InfoView(Buzz);
@@ -1233,7 +1244,7 @@ namespace ReBuzz
 
             ToolBarVM = new ToolBarVM();
             ToolBarVM.Buzz = Buzz;
-            ToolBarVM.ExtraMenus = machineMenus;
+            ToolBarVM.ExtraMenus = ExtraMenus();
             ToolBarVM.Song = song;
             ToolBarControl = Utils.GetUserControlXAML<UserControl>(Buzz.Theme.ToolBar.Source, buzzPath);
             ToolBarControl.DataContext = ToolBarVM;
@@ -1386,6 +1397,7 @@ namespace ReBuzz
                     borderWavetable.Visibility = Visibility.Visible;
                     borderWavetable.Focus();
                     WavetableControl.Focus();
+                    accessibleWavetable?.FocusWavesLater();
                     break;
                 case BuzzView.SongInfoView:
                     contentGrid.RowDefinitions[4].Height = new GridLength(1, GridUnitType.Star);
@@ -1491,6 +1503,46 @@ namespace ReBuzz
             return new[] { new MenuItemVM { Text = "_Machine", Children = children } };
         }
 
+        /// <summary>Menus added to the menu bar after Edit: Machine and Wave.</summary>
+        IEnumerable<MenuItemVM> ExtraMenus()
+        {
+            var menus = new List<MenuItemVM>();
+            if (machineMenus != null) menus.AddRange(machineMenus);
+            if (accessibleWavetable != null) menus.Add(BuildWaveMenu(accessibleWavetable));
+            return menus;
+        }
+
+        /// <summary>The Wave menu: every wavetable action with its key (enabled in the wavetable view).</summary>
+        MenuItemVM BuildWaveMenu(AccessibleWavetable wavetable)
+        {
+            var children = new List<MenuItemVM>();
+            foreach (var c in wavetable.Commands)
+            {
+                if (c.IsSeparator)
+                {
+                    children.Add(new MenuItemVM { IsSeparator = true });
+                    continue;
+                }
+
+                var command = c;
+                children.Add(new MenuItemVM
+                {
+                    Text = c.Header,
+                    GestureText = c.Gesture,
+                    Command = new SimpleCommand
+                    {
+                        CanExecuteDelegate = _ => Buzz.ActiveView == BuzzView.WaveTableView && command.CanExecute(),
+                        // After the menu has closed and focus is back in the view.
+                        ExecuteDelegate = _ => Dispatcher.BeginInvoke(new Action(() =>
+                        {
+                            if (command.CanExecute()) command.Execute();
+                        }), System.Windows.Threading.DispatcherPriority.Input)
+                    }
+                });
+            }
+            return new MenuItemVM { Text = "_Wave", Children = children };
+        }
+
         void UpdateMachineMenuChecks()
         {
             foreach (var (item, command) in machineMenuCheckables)
@@ -1531,6 +1583,8 @@ namespace ReBuzz
                 (Buzz.SongCore.SongName == null ? "untitled song" : System.IO.Path.GetFileNameWithoutExtension(Buzz.SongCore.SongName)) + (Buzz.Modified ? ", modified" : ""),
                 Buzz.Playing ? "playing" : "stopped"
             };
+            if (Buzz.ActiveView == BuzzView.WaveTableView && accessibleWavetable != null)
+                parts.Insert(1, accessibleWavetable.DescribeSelectedWave());
             if (Buzz.Recording) parts.Add("recording");
             if (Buzz.Looping) parts.Add("looping");
             parts.Add($"{Buzz.BPM} BPM, {Buzz.TPB} ticks per beat");

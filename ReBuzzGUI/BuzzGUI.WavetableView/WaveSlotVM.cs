@@ -1,4 +1,5 @@
 ﻿using BuzzGUI.Common;
+using BuzzGUI.Common.Accessibility;
 using BuzzGUI.Common.InterfaceExtensions;
 using BuzzGUI.FileBrowser;
 using BuzzGUI.Interfaces;
@@ -108,7 +109,9 @@ namespace BuzzGUI.WavetableView
             {
                 ExecuteDelegate = wavelist =>
                 {
-                    Do(new LoadAction(Wavetable, index, wavelist as IEnumerable<object>, false));
+                    var files = (wavelist as IEnumerable<object>)?.ToList();
+                    bool ok = Do(new LoadAction(Wavetable, index, files, false));
+                    AnnounceLoad(files, ok);
                 }
             };
 
@@ -135,7 +138,8 @@ namespace BuzzGUI.WavetableView
                 CanExecuteDelegate = x => wave != null,
                 ExecuteDelegate = x =>
                 {
-                    Do(new ClearAction(wt, index));
+                    if (Do(new ClearAction(wt, index)))
+                        ScreenReader.Announce($"Wave {NumberString} cleared.");
                 }
             };
 
@@ -154,6 +158,7 @@ namespace BuzzGUI.WavetableView
                     clips.SetData(DataFormats.WaveAudio, ms); //external copy TODO: 32bit float doesn't work, need to convert to 24bit int (or 32bit int?)
                     clips.SetData("BuzzWaveSlot", new WaveCommandHelpers.BuzzWaveSlot(wave.Index, WaveCommandHelpers.BackupLayersInSlot(wave.Layers))); //internal copy
                     Clipboard.SetDataObject(clips, true);
+                    ScreenReader.Announce($"Wave {NumberString} copied.");
                 }
             };
 
@@ -162,7 +167,10 @@ namespace BuzzGUI.WavetableView
                 CanExecuteDelegate = x => (Clipboard.ContainsAudio() || Clipboard.ContainsData("BuzzWaveSlot")),
                 ExecuteDelegate = x =>
                 {
-                    Do(new PasteAction(wt, index));
+                    if (Do(new PasteAction(wt, index)) && wave != null)
+                        ScreenReader.Announce($"{wave.Name} pasted into wave {NumberString}.");
+                    else
+                        ScreenReader.Announce("Nothing pasted.");
                 }
             };
 
@@ -194,14 +202,77 @@ namespace BuzzGUI.WavetableView
 
         }
 
-        void Do(IAction a)
+        bool Do(IAction a)
         {
             try
             {
                 if (EditContext != null)
                     EditContext.ActionStack.Do(a);
+                return true;
             }
-            catch { }
+            catch { return false; }
+        }
+
+        // ---------------------------------------------------------------- screen reader
+
+        /// <summary>What a screen reader says for the list item: "01 Kick" or "01 empty" (wave numbers are hex, as in the pattern editor).</summary>
+        public override string ToString()
+        {
+            return wave != null ? NumberString + " " + wave.Name : NumberString + " empty";
+        }
+
+        /// <summary>Everything about the wave in one sentence, for Shift+F1 and the Wave menu.</summary>
+        public string Describe()
+        {
+            if (wave == null)
+                return $"Wave {NumberString}, empty.";
+
+            var parts = new List<string> { $"Wave {NumberString}, {wave.Name}" };
+            int n = layers != null ? layers.Count : 0;
+            parts.Add(n == 1 ? "1 layer" : n + " layers");
+            var layer = SelectedLayer ?? layers?.FirstOrDefault();
+            if (layer != null)
+                parts.Add(layer.Describe(n > 1));
+            parts.Add(LoopModeText);
+            parts.Add("volume " + VolumeSpoken);
+            return string.Join(", ", parts) + ".";
+        }
+
+        public string LoopModeText
+        {
+            get
+            {
+                switch (LoopMode)
+                {
+                    case 1: return "loop on";
+                    case 2: return "bidirectional loop";
+                    default: return "no loop";
+                }
+            }
+        }
+
+        public string VolumeSpoken => Volume == 0 ? "silent" : string.Format("{0:0.#} dB", VolumedB);
+
+        void AnnounceLoad(List<object> files, bool ok)
+        {
+            var names = new List<string>();
+            if (files != null)
+            {
+                foreach (var f in files)
+                {
+                    if (f is FSItemVM fsi && fsi.IsFile) names.Add(Path.GetFileName(fsi.FullPath));
+                    else if (f is string s) names.Add(Path.GetFileName(s));
+                }
+            }
+
+            if (names.Count == 0)
+                ScreenReader.Announce("No file selected. Choose a file in the file list first.");
+            else if (!ok || wave == null)
+                ScreenReader.Announce($"Could not load {names[0]}.");
+            else if (names.Count == 1)
+                ScreenReader.Announce($"{wave.Name} loaded into wave {NumberString}.");
+            else
+                ScreenReader.Announce($"{names.Count} files loaded, starting at wave {NumberString}.");
         }
 
         public bool HasWave { get { return wave != null; } }

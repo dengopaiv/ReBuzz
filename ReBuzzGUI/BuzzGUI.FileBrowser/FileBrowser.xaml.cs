@@ -1,9 +1,11 @@
 ﻿using BuzzGUI.Common;
+using BuzzGUI.Common.Accessibility;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Input;
@@ -102,6 +104,7 @@ namespace BuzzGUI.FileBrowser
         void NavigateTo(string path)
         {
             if (path == null) path = "";
+            bool hadFocus = IsKeyboardFocusWithin;
             Mouse.OverrideCursor = Cursors.Wait;
             CancelSearch();
             searchBox.Text = "";
@@ -111,15 +114,73 @@ namespace BuzzGUI.FileBrowser
             {
                 Items = FSItemVM.GetItemsFromPath(path != "" ? new DirectoryInfo(path) : null, ExtensionFilter, true);
                 CurrentPath = path;
+                RegistryEx.Write(LastFolderKey, path, LastFolderPath);
             }
             SetValue(ListViewDragBehavior.IsSourceProperty, true);
             Mouse.OverrideCursor = null;
+
+            if (hadFocus)
+            {
+                // Keep the keyboard in the list and say where we are (after the screen reader has read the focused item).
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    FocusSelectedItem();
+                    ScreenReader.Announce(DescribeFolder(), false);
+                }), DispatcherPriority.Loaded);
+            }
+        }
+
+        const string LastFolderKey = "LastFolder";
+        const string LastFolderPath = "BuzzGUI\\FileBrowser";
+
+        /// <summary>Shows the folder path box for typing a path (Ctrl+L / Alt+D, as in Explorer). Enter goes there, Escape cancels.</summary>
+        public void EditPath()
+        {
+            pathControl.Visibility = Visibility.Collapsed;
+            textBox.Visibility = Visibility.Visible;
+            textBox.Text = currentPath;
+            textBox.SelectAll();
+            textBox.Focus();
+        }
+
+        /// <summary>"Drums, 24 items" / "Computer, 4 items" / "Drums, empty".</summary>
+        public string DescribeFolder()
+        {
+            string name = currentPath.Length == 0 ? "Computer" : System.IO.Path.GetFileName(currentPath.TrimEnd('\\', '/'));
+            if (string.IsNullOrEmpty(name)) name = currentPath;
+            int n = items != null ? items.Count : 0;
+            return name + ", " + (n == 0 ? "empty" : n == 1 ? "1 item" : n + " items");
+        }
+
+        /// <summary>Puts the keyboard focus on the selected file (or the first one).</summary>
+        public void FocusSelectedItem()
+        {
+            if (listView.Items.Count == 0)
+            {
+                listView.Focus();
+                return;
+            }
+            if (listView.SelectedIndex < 0)
+                listView.SelectedIndex = 0;
+            listView.UpdateLayout();
+            listView.ScrollIntoView(listView.SelectedItem);
+            if (listView.ItemContainerGenerator.ContainerFromIndex(listView.SelectedIndex) is ListViewItem lvi)
+                lvi.Focus();
+            else
+                listView.Focus();
         }
 
         public void NavigateToParent()
         {
             if (currentPath.Length > 0)
+            {
+                // Land on the folder we came from, as Explorer does.
+                var child = currentPath.TrimEnd('\\', '/');
                 NavigateTo(System.IO.Path.GetDirectoryName(CurrentPath));
+                var item = items?.FirstOrDefault(i => string.Equals(i.FullPath.TrimEnd('\\', '/'), child, StringComparison.OrdinalIgnoreCase));
+                if (item != null)
+                    listView.SelectedItem = item;
+            }
         }
 
 
@@ -129,12 +190,27 @@ namespace BuzzGUI.FileBrowser
             InitializeComponent();
             grid.DataContext = this;
 
+            // Screen reader names (the search box only has a faint "Search" text drawn over it).
+            AutomationProperties.SetName(listView, "Files");
+            AutomationProperties.SetName(searchBox, "Search files");
+            AutomationProperties.SetHelpText(searchBox, "Type part of a file name and press Enter to search the folders below this one.");
+            AutomationProperties.SetName(textBox, "Folder path");
+            AutomationProperties.SetName(OpenFileLocation, "Open location in Explorer");
+
+            // The clickable path bar has two Tab stops per folder level; keyboard users have Left (up a folder),
+            // Ctrl+L / Alt+D (type a path) and the spoken folder name instead.
+            KeyboardNavigation.SetTabNavigation(pathControl, KeyboardNavigationMode.None);
+            pathControl.IsTabStop = false;
+
             Global.GeneralSettings.PropertyChanged += new PropertyChangedEventHandler(GeneralSettings_PropertyChanged);
 
             this.Loaded += (sender, e) =>
             {
                 SetSortColumn((listView.View as GridView).Columns[0].Header as GridViewColumnHeader);
-                NavigateTo("");
+
+                // Start where the user left off last time.
+                var last = RegistryEx.Read(LastFolderKey, "", LastFolderPath);
+                NavigateTo(!string.IsNullOrEmpty(last) && Directory.Exists(last) ? last : "");
             };
 
             listView.PreviewMouseLeftButtonDown += (sender, e) =>
@@ -179,12 +255,21 @@ namespace BuzzGUI.FileBrowser
             {
                 if (e.Key == Key.Return)
                 {
-                    NavigateTo(textBox.Text);
-                    listView.Focus();
+                    var target = (textBox.Text ?? "").Trim().Trim('"');
+                    if (target.Length > 0 && !(Directory.Exists(target) && System.IO.Path.IsPathRooted(target)))
+                    {
+                        ScreenReader.Announce("Folder not found: " + target);
+                        e.Handled = true;
+                        return;
+                    }
+                    NavigateTo(target);
+                    FocusSelectedItem();
+                    e.Handled = true;
                 }
                 else if (e.Key == Key.Escape)
                 {
-                    listView.Focus();
+                    FocusSelectedItem();
+                    e.Handled = true;
                 }
             };
 

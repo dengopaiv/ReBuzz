@@ -64,6 +64,17 @@ namespace BuzzGUI.FileBrowser
             directoryInfo = di;
         }
 
+        /// <summary>What a screen reader says for the list item: "Drums, folder", "kick.wav, 12 KB".</summary>
+        public override string ToString()
+        {
+            switch (Type)
+            {
+                case Types.Drive: return Name + ", drive";
+                case Types.Directory: return Name + ", folder";
+                default: return Name + ", " + SizeString;
+            }
+        }
+
         public string FullPath { get { return path; } }
         public long Size { get { return fileInfo != null ? fileInfo.Length : 0; } }
         public bool IsFile { get { return fileInfo != null; } }

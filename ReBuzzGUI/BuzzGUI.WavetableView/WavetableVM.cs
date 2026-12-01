@@ -208,10 +208,14 @@ namespace BuzzGUI.WavetableView
                         if (p.Item1.IsFile)
                             wavetable.PlayWave(p.Item1.FullPath);
                     }
-                    else if (p.Item2.Key == Key.Back)
+                    else if (p.Item2.Key == Key.Back || p.Item2.Key == Key.Enter)
                     {
+                        // Enter (or Backspace, as in Buzz) loads the file into the selected wave. Undoable.
                         if (p.Item1.IsFile)
-                            LoadWaves(SelectedWaveIndex, new FSItemVM[] { p.Item1 }, false);
+                        {
+                            LoadIntoSelectedWave(new object[] { p.Item1 });
+                            p.Item2.Handled = true;
+                        }
                     }
                 }
             };
@@ -426,6 +430,15 @@ namespace BuzzGUI.WavetableView
                 if (waves[i] == null) return i;
             }
             return 0;
+        }
+
+        /// <summary>Loads files (FSItemVM or path strings) into the selected wave, as the "&lt;&lt;" button does.</summary>
+        public void LoadIntoSelectedWave(IEnumerable<object> files)
+        {
+            if (waves == null || waves.Count == 0)
+                return;
+            var slot = SelectedItem ?? waves[Math.Max(0, Math.Min(SelectedWaveIndex, waves.Count - 1))];
+            slot.LoadCommand.Execute(files.ToList());
         }
 
         protected void OnPropertyChanged(string field)

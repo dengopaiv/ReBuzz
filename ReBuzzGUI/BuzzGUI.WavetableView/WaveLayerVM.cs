@@ -1,4 +1,5 @@
 ﻿using BuzzGUI.Common;
+using BuzzGUI.Common.Accessibility;
 using BuzzGUI.Common.InterfaceExtensions;
 using BuzzGUI.FileBrowser;
 using BuzzGUI.Interfaces;
@@ -42,6 +43,7 @@ namespace BuzzGUI.WavetableView
                     {
                         //TODO this should really replace the selected layer and then add (or rather insert) subsequent layers and push layer beyond the inserted ones down ?
                         WaveSlot.Wavetable.Wavetable.LoadWaveEx(WaveSlot.Wave.Index, w.FullPath, w.Name, true);
+                        ScreenReader.Announce($"{w.Name} added as a layer of wave {WaveSlot.NumberString}.");
                     }
 
                     BuzzGUI.Common.Global.Buzz.DCWriteLine("LoadLayerCommand PRESSED");
@@ -100,6 +102,7 @@ namespace BuzzGUI.WavetableView
                     clips.SetData(DataFormats.WaveAudio, ms); //external copy TODO: 32bit float doesn't work, need to convert to 24bit int (or 32bit int?)
                     clips.SetData("BuzzTemporaryWave", new TemporaryWave(WaveSlot.Wavetable.Wavetable.Waves[WaveSlot.Wave.Index].Layers[WaveCommandHelpers.GetLayerIndex(layer)])); //internal copy
                     Clipboard.SetDataObject(clips, true);
+                    ScreenReader.Announce("Layer copied.");
 
                     BuzzGUI.Common.Global.Buzz.DCWriteLine("CopyLayerCommand PRESSED");
                 }
@@ -133,6 +136,7 @@ namespace BuzzGUI.WavetableView
                         WaveCommandHelpers.ReplaceLayer(WaveSlot.Wavetable.Wavetable, targetSlotIndex, targetLayerIndex, tw);
                         WaveSlot.Wavetable.SelectedItem = WaveSlot.Wavetable.Waves[targetSlotIndex]; //need to set this again otherwise there's an exception when editing in the wave editor
                         WaveSlot.SelectedLayer = WaveSlot.Wavetable.Waves[targetSlotIndex].Layers[targetLayerIndex]; //get by indices because WaveSlotVM might have changed
+                        ScreenReader.Announce("Layer pasted.");
                     }
                     BuzzGUI.Common.Global.Buzz.DCWriteLine("PasteLayerCommand PRESSED");
                 }
@@ -157,6 +161,7 @@ namespace BuzzGUI.WavetableView
 
                     //remove the selected layer from the slot
                     WaveCommandHelpers.ClearLayer(WaveSlot.Wavetable.Wavetable, WaveSlot.Wave.Index, WaveCommandHelpers.GetLayerIndex(layer));
+                    ScreenReader.Announce("Layer cleared.");
                 }
             };
         }
@@ -172,6 +177,8 @@ namespace BuzzGUI.WavetableView
 
                 layer.SampleRate = value;
                 PropertyChanged.Raise(this, "SampleRate");
+                PropertyChanged.Raise(this, "SampleRateCellName");
+                PropertyChanged.Raise(this, "SampleCountCellName");
             }
         }
         public int LoopStart
@@ -187,6 +194,7 @@ namespace BuzzGUI.WavetableView
 
                 layer.LoopStart = value;
                 PropertyChanged.Raise(this, "LoopStart");
+                PropertyChanged.Raise(this, "LoopStartCellName");
             }
         }
         public int LoopEnd
@@ -202,6 +210,7 @@ namespace BuzzGUI.WavetableView
 
                 layer.LoopEnd = value;
                 PropertyChanged.Raise(this, "LoopEnd");
+                PropertyChanged.Raise(this, "LoopEndCellName");
             }
         }
 
@@ -213,7 +222,44 @@ namespace BuzzGUI.WavetableView
             }
         }
         public static IEnumerable<string> NoteList { get { return BuzzNote.Names; } }
-        public string RootNote { get { return BuzzNote.ToString(layer.RootNote); } set { layer.RootNote = BuzzNote.Parse(value); PropertyChanged.Raise(this, "RootNote"); } }
+        public string RootNote { get { return BuzzNote.ToString(layer.RootNote); } set { layer.RootNote = BuzzNote.Parse(value); PropertyChanged.Raise(this, "RootNote"); PropertyChanged.Raise(this, "RootNoteCellName"); } }
+
+        // Screen reader names for the cells of the layer grid: the column and the value.
+        public string RootNoteCellName { get { return "Root " + SpokenNote(RootNote); } }
+        public string SampleCountCellName { get { return SampleRate > 0 ? string.Format("Length {0} samples, {1:0.##} seconds", SampleCount, (double)SampleCount / SampleRate) : "Length " + SampleCount + " samples"; } }
+        public string SampleRateCellName { get { return "Rate " + SampleRate + " hertz"; } }
+        public string LoopStartCellName { get { return "Loop start " + LoopStart; } }
+        public string LoopEndCellName { get { return "Loop end " + LoopEnd; } }
+
+        // ---------------------------------------------------------------- screen reader
+
+        /// <summary>The row of the layer grid as a screen reader reads it.</summary>
+        public override string ToString()
+        {
+            return Describe(true);
+        }
+
+        /// <summary>"Layer 1, root C 4, 0.52 seconds, 44100 hertz, mono".</summary>
+        public string Describe(bool withNumber)
+        {
+            var parts = new List<string>();
+            int i = WaveSlot.Layers != null ? WaveSlot.Layers.IndexOf(this) : -1;
+            if (withNumber && i >= 0) parts.Add("Layer " + (i + 1));
+            parts.Add("root " + SpokenNote(RootNote));
+            parts.Add(SampleRate > 0 ? string.Format("{0:0.##} seconds", (double)SampleCount / SampleRate) : SampleCount + " samples");
+            parts.Add(SampleRate + " hertz");
+            parts.Add(layer.ChannelCount == 2 ? "stereo" : "mono");
+            if (WaveSlot.Wave != null && (WaveSlot.Wave.Flags & WaveFlags.Loop) != 0)
+                parts.Add($"loop from sample {LoopStart} to {LoopEnd}");
+            return string.Join(", ", parts);
+        }
+
+        /// <summary>"C#4" -> "C sharp 4", "C-4" -> "C 4" (a screen reader says "C minus 4" otherwise).</summary>
+        public static string SpokenNote(string note)
+        {
+            if (string.IsNullOrEmpty(note)) return "none";
+            return note.Replace("#", " sharp ").Replace("-", " ").Replace("  ", " ").Trim();
+        }
 
         public event PropertyChangedEventHandler PropertyChanged;
     }

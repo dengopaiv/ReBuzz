@@ -390,7 +390,7 @@ namespace ReBuzz.Accessibility
             return b;
         }
 
-        static ContextMenu MakeContextMenu(IReadOnlyList<ViewCommand> commands)
+        internal static ContextMenu MakeContextMenu(IReadOnlyList<ViewCommand> commands)
         {
             var menu = new ContextMenu();
             menu.Opened += (s, e) =>
@@ -404,7 +404,7 @@ namespace ReBuzz.Accessibility
             return menu;
         }
 
-        static void FocusSelectedItem(ListBox list)
+        internal static void FocusSelectedItem(ListBox list)
         {
             if (list.SelectedIndex < 0)
             {
