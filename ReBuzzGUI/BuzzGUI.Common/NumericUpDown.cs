@@ -460,6 +460,12 @@ namespace BuzzGUI.Common
             return AutomationControlType.Spinner;
         }
 
+        /// <summary>The arrow buttons are mouse parts (Up and Down do the same): screen readers listed them as nameless buttons.</summary>
+        protected override System.Collections.Generic.List<AutomationPeer> GetChildrenCore()
+        {
+            return null;
+        }
+
         public override object GetPattern(PatternInterface patternInterface)
         {
             if (patternInterface == PatternInterface.RangeValue)

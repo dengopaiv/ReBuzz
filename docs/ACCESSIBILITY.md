@@ -16,6 +16,7 @@ Windows UI Automation notifications, so no screen reader specific add-on is need
 | Audio Block envelopes | Volume and pan envelopes of the audio in each Audio Block pattern: volume spoken in dB, pan as "left 40%", times as beat and tick or seconds. See [Audio Block envelopes](#audio-block-envelopes). |
 | Envelope editor | Envelope Block automation: assign a parameter to a slot, then add, move and shape points by keys; values spoken as the parameter shows them ("1.2 kHz"), times as "beat 2, tick 3". See [Envelope editor](#envelope-editor-envelope-block). |
 | Waveform editor | Chopping and editing samples by keyboard: positions spoken in your unit, jumps between hits (drum attacks), Enter saves the selection as a new wave, Slice at hits. See [Waveform editor](#waveform-editor-chopping-and-editing-samples). |
+| Machine windows (Ctrl+W) | The standard parameter window: sliders named after the parameter ("Amp Env, Decay", "Track 1 Volume"), values as the machine shows them, the first slider focused when the window opens. Machine GUIs without labels for screen readers are named at runtime from their data and the text on screen. The Connection Mixer has named strips and a keyboard volume. See [Machine windows](#machine-windows). |
 | Labels | Icon buttons get names from their tooltips (Play, Stop, Save...). Every box that has a label on screen ("Pattern:", "Beats:", "Wave:"...) gets that label as its name; tiny symbol buttons (+, C, X) get their tooltip. This runs for every view and for theme files. |
 | Status | View changes, play/stop/record/loop, BPM changes, machines added/removed, connections, mute/solo/bypass, song opened/saved, undo/redo. |
 
@@ -303,6 +304,55 @@ Copy and paste of waves (Ctrl+C / Ctrl+V in the wave list) work again: .NET no l
 own wave format back from the Windows clipboard, so ReBuzz keeps the copied wave itself (the clipboard
 still gets the audio for other programs).
 
+## Machine windows
+
+Ctrl+W on a machine in the machine list opens its window.
+
+**The standard parameter window** (machines without a window of their own) is a column of sliders. Each is
+named after its parameter and speaks the machine's value text. Sub-parameters, whose names in the machine
+begin with a dash, are spoken with the parameter they belong to: "Amp Env, Decay". Track parameters say their
+track: "Track 2 Volume". Keys on a slider:
+
+| Key | Does |
+|---|---|
+| Up / Down | One step |
+| Page Up / Page Down | A sixteenth of the range |
+| Home / End | Minimum / maximum |
+
+The first slider has the focus when the window opens. Tab goes through the sliders, then the page tab, the
+preset box and the buttons (Presets..., Help, Edit >>).
+
+**Machine GUIs that give screen readers nothing** (DAW Control, Jeskola Note Matrix, Loop Recorder,
+GuitarChordBox and others) are named at runtime. Each unnamed box, button or list gets a name from, in
+order:
+1. the data it is bound to;
+2. its tooltip;
+3. its command;
+4. a list's own name in the program;
+5. the text next to it.
+
+In a table, with a label at the start of each row and a heading over each column, the name is "row, column":
+DAW Control's boxes are "Play, Channel", "Play, Note", "Play, CC", "Play, Auto". A label that names several
+controls gets numbers ("Length 1", "Length 2"). This happens for every machine window, so a new machine's
+GUI gets the same treatment.
+
+### Connection Mixer
+
+Each strip's controls start with the strip number; the connection ("Drums to Master") is in each control's
+description, which NVDA reads after the name when object descriptions are on.
+
+| Control | Name | Keys |
+|---|---|---|
+| Mute, Solo | "Strip 1 mute", "Strip 1 solo" | Space |
+| Pan | "Strip 1 pan", spoken as "left 40%", "centre" | Arrows, Page Up / Page Down |
+| P1 to P4 | "Strip 1 P1, Cutoff" (the parameter chosen for it) | Arrows, Page Up / Page Down |
+| Volume | "Strip 1 volume", spoken in dB | Up / Down 1 dB, Shift+Up / Shift+Down 0.1 dB, Page Up / Page Down 6 dB, Home silence, End the most |
+
+Tab goes through a strip, then on to the next. **Shift+F10** (or the Applications key) opens the strip's
+menu: on P1 to P4 that slider's menu (Reset, Open, Select Param, Track, Flip); anywhere else the connection
+menu (Reset Connection, Reset All, Clear MIDI bindings, Select Connection). The small menus above the
+sliders are not Tab stops; they took the focus and gave it straight back.
+
 ## Settings (Preferences, General)
 
 | Setting | Default | Meaning |
@@ -338,6 +388,13 @@ set REBUZZ_SPEECH_LOG=%TEMP%\rebuzz-speech.log
 ReBuzz.exe
 ```
 
+`REBUZZ_FOCUS_LOG` does the same for keyboard focus. Every focus change is written with the element's type,
+x:Name, what a screen reader is told (or `peer=none` when it is told nothing) and its parents.
+
+**Machine audit.** `tools/accessibility-audit/Run-MachineAudit.ps1` creates every machine in the catalogue on
+a hidden desktop. It reads each machine's parameters and window as UI Automation sees them, Tabs through the
+window, and writes a report. See `tools/accessibility-audit/README.md`.
+
 Code:
 - `ReBuzzGUI/BuzzGUI.Common/Accessibility/ScreenReader.cs`: `ScreenReader.Announce(text)`, usable from any GUI project.
 - `ReBuzzGUI/BuzzGUI.Common/Accessibility/DescribedSlider.cs`: slider that tells the screen reader a text value.
@@ -350,11 +407,19 @@ Code:
 - `ReBuzzGUI/BuzzGUI.Common/Accessibility/EnvelopePointEditor.cs` (keys and speech for any envelope, with undo; unit tests in `ReBuzzTests/EnvelopePointEditorTests.cs`), `EnvelopeEditorElement.cs` (the focusable, drawn editor), `PatternEnvelopeEditing.cs` (lets a machine take over Enter in the sequence editors), `ChooserWindow.cs` (searchable list dialog), `TextPrompt.cs`.
 - `Machines/EnvelopeBlock/Accessibility/`: the Envelope Block window and the adapter between its slots and the shared editor.
 - `Machines/AudioBlock/Accessibility/`: the Audio Block envelope window and its adapter; `BeatTickTime.cs` in BuzzGUI.Common is the shared "beat 2, tick 3" time, `DecibelSteps.cs` the shared dB speech and steps. The row boxes are named in `AudioBlockUIItem.cs`; `Knob` (BuzzGUI.Common) is now a keyboard slider with a spoken value, and `NumericUpDown` keeps its inner parts out of the Tab order.
+- Machine windows:
+  - `ReBuzzGUI/BuzzGUI.Common/ParameterSlider.cs`: keys and the automation peer.
+  - `Accessibility/ParameterNames.cs`: spoken parameter names.
+  - `Accessibility/IDescribedValue.cs`: how a view model gives its name and value text.
+  - `Accessibility/RuntimeLabeler.cs`: names GUIs at runtime.
+  - `BuzzGUI.ParameterWindow/ParameterWindow.cs`: focus on opening, Tab order.
+  - `Machines/ConnectionMixer/MixerControlAccessibility.cs`: the mixer strips.
 - `ReBuzzGUI/BuzzGUI.EnvelopeControl/WaveEnvelopeSource.cs`: the wave envelope seen by the shared editor; `EnvelopeControl` puts the editor on top of the drawn envelope.
 
 ## Not yet accessible
 
 - The ADSR button in the wave parameters (it does nothing in ReBuzz yet).
-- The graphical parameter window and most plugin GUIs.
+- Native plugin windows the plugin draws itself (they expose nothing to screen readers).
+- The scroll bars of machine windows show as unnamed buttons when a screen reader explores the window; they are hidden and not Tab stops.
 - The dialogs some waveform edits open (gain, pitch, tempo, rate, noise suppression) are ReBuzz's own and not yet checked with a screen reader.
 - Copy/paste of machines in the machine list.

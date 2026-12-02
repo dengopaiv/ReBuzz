@@ -829,6 +829,7 @@ namespace WDE.ConnectionMixer
             Loaded += MixerControl_Loaded;
             Unloaded += MixerControl_Unloaded;
             cmm.PropertyChanged += Cmm_PropertyChanged;
+            SetUpScreenReader();
         }
 
         private ContextMenu CreateContextMenu(EMIDIControlType type)

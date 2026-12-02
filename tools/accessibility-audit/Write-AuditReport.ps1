@@ -105,7 +105,7 @@ foreach ($r in $results) {
         if ($w.classNamed.Count) { $lines.Add("$p - named after a program type: $(Esc ((Uniq $w.classNamed) -join '; '))") }
         if ($w.unnamedFocusable.Count) { $lines.Add("$p - focusable, no name: $(Esc ((Uniq $w.unnamedFocusable) -join '; '))") }
         if ($w.notReachedByTab.Count) { $lines.Add("$p - not reached by Tab: $(Esc ((Uniq $w.notReachedByTab) -join '; '))") }
-        if ($w.invisibleTabStops) { $lines.Add("$p - $($w.invisibleTabStops) Tab stops a screen reader cannot see (focus goes to something with no UI Automation element)") }
+        if ($w.invisibleTabStops) { $lines.Add("$p - $($w.invisibleTabStops) Tab stops a screen reader cannot see (focus goes to something with no UI Automation element)$(if ($w.invisibleWhat.Count) { ': ' + (Esc (($w.invisibleWhat | Select-Object -First 6) -join '; ')) })") }
         if ($w.tabUnnamed.Count) { $lines.Add("$p - unnamed Tab stops: $(Esc ((Uniq $w.tabUnnamed) -join '; '))") }
         if ($w.bareNumberValues.Count) { $lines.Add("$p - values as bare numbers: $(Esc ((Uniq $w.bareNumberValues | Select-Object -First 12) -join '; '))") }
         if ($w.interactive -eq 0 -and $w.kind -ne 'WPF') { $lines.Add("$p - nothing readable: the plugin draws its window itself") }

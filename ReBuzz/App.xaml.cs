@@ -14,6 +14,36 @@ namespace ReBuzz
             Dispatcher.CurrentDispatcher.UnhandledException += ExHandler;
             AppDomain.CurrentDomain.UnhandledException += ADExHandler;
             base.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            StartFocusLog();
+        }
+
+        /// <summary>
+        /// Developer aid for the accessibility audit: set REBUZZ_FOCUS_LOG=&lt;file&gt; to get every keyboard focus
+        /// change written there (element type, x:Name, spoken name, parents), including elements a screen reader
+        /// cannot see.
+        /// </summary>
+        static void StartFocusLog()
+        {
+            var path = Environment.GetEnvironmentVariable("REBUZZ_FOCUS_LOG");
+            if (string.IsNullOrEmpty(path)) return;
+            EventManager.RegisterClassHandler(typeof(UIElement), System.Windows.Input.Keyboard.GotKeyboardFocusEvent,
+                new System.Windows.Input.KeyboardFocusChangedEventHandler((s, e) =>
+                {
+                    if (!ReferenceEquals(s, e.NewFocus)) return;
+                    try
+                    {
+                        string Describe(object o) => o is FrameworkElement f
+                            ? f.GetType().Name + (string.IsNullOrEmpty(f.Name) ? "" : "#" + f.Name)
+                            : o?.GetType().Name ?? "null";
+                        var el = e.NewFocus as DependencyObject;
+                        var peer = el is UIElement ue ? System.Windows.Automation.Peers.UIElementAutomationPeer.FromElement(ue) ?? System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(ue) : null;
+                        var chain = new System.Collections.Generic.List<string>();
+                        for (var p = el != null ? System.Windows.Media.VisualTreeHelper.GetParent(el) : null; p != null && chain.Count < 6; p = System.Windows.Media.VisualTreeHelper.GetParent(p))
+                            chain.Add(Describe(p));
+                        System.IO.File.AppendAllText(path, $"{DateTime.Now:HH:mm:ss.fff}	{Describe(e.NewFocus)}	peer={(peer == null ? "none" : peer.GetAutomationControlType() + " '" + peer.GetName() + "'")}	mods={System.Windows.Input.Keyboard.Modifiers}	in {string.Join(" < ", chain)}{Environment.NewLine}");
+                    }
+                    catch { }
+                }), true);
         }
 
         public static void ExHandler(object sender, DispatcherUnhandledExceptionEventArgs e)

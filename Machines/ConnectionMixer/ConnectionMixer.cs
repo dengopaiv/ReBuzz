@@ -1474,7 +1474,7 @@ namespace WDE.ConnectionMixer
                 dpMenuPanel = new DockPanel() { Margin = new Thickness(6, 2, 4, 0) };
 
                 sp = new StackPanel() { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top };
-                sw = new ScrollViewer() { Margin = new Thickness(2), VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto };
+                sw = new ScrollViewer() { Focusable = false, Margin = new Thickness(2), VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto };
 
                 sp.Margin = new Thickness(4);
                 sw.Content = sp;
@@ -1503,7 +1503,8 @@ namespace WDE.ConnectionMixer
                         DropPeak = !DropPeak;
                         e.Handled = true;
                     }
-                    if (e2.Key == Key.System || Keyboard.Modifiers == ModifierKeys.Alt)
+                    // Shift+F10 opens a strip's menu (MixerControl), it doesn't toggle the main menu.
+                    if ((e2.Key == Key.System && !(e2.SystemKey == Key.F10 && Keyboard.Modifiers == ModifierKeys.Shift)) || Keyboard.Modifiers == ModifierKeys.Alt)
                     {
                         menu.Visibility = menu.Visibility == Visibility.Collapsed ? Visibility.Visible : Visibility.Collapsed;
 

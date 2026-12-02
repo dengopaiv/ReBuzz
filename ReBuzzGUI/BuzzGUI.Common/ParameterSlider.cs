@@ -1,5 +1,9 @@
 ﻿using System;
+using BuzzGUI.Common.Accessibility;
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
@@ -114,6 +118,22 @@ namespace BuzzGUI.Common
         private static void OnKeyboardKeyDown(object sender, KeyEventArgs e)
         {
             ParameterSlider control = (ParameterSlider)sender;
+
+            // The keys of a slider for screen reader users: Up / Down as well as Right / Left, Page Up / Down
+            // (a sixteenth of the range), Home / End.
+            if (!e.Handled && Keyboard.Modifiers == ModifierKeys.None)
+            {
+                int page = Math.Max(1, (control.Maximum - control.Minimum) / 16);
+                switch (e.Key)
+                {
+                    case Key.Up: control.ChangeValue(control.Value + 1); e.Handled = true; return;
+                    case Key.Down: control.ChangeValue(control.Value - 1); e.Handled = true; return;
+                    case Key.PageUp: control.ChangeValue(control.Value + page); e.Handled = true; return;
+                    case Key.PageDown: control.ChangeValue(control.Value - page); e.Handled = true; return;
+                    case Key.Home: control.ChangeValue(control.Minimum); e.Handled = true; return;
+                    case Key.End: control.ChangeValue(control.Maximum); e.Handled = true; return;
+                }
+            }
 
             if (e.Key >= Key.D0 && e.Key <= Key.D9)
             {
@@ -361,7 +381,45 @@ namespace BuzzGUI.Common
         {
             RaiseEvent(args);
             RecalculateWidths();
+            // The machine describes the new value once the binding has passed it on.
+            Dispatcher.BeginInvoke(new Action(RaiseAutomationValueChanged), System.Windows.Threading.DispatcherPriority.Background);
         }
+
+        // ------------------------------------------------------------------ screen readers
+
+        /// <summary>The spoken value: the machine's text for it ("1200 Hz", "Saw") when the data has one.</summary>
+        public string DescribeCurrentValue()
+        {
+            try
+            {
+                var text = (DataContext as IDescribedValue)?.ValueDescription;
+                if (!string.IsNullOrWhiteSpace(text)) return text.Trim();
+            }
+            catch { }
+            return Value.ToString();
+        }
+
+        /// <summary>The spoken name: AutomationProperties.Name, else the parameter's name from the data.</summary>
+        public string AccessibleName()
+        {
+            var name = AutomationProperties.GetName(this);
+            if (!string.IsNullOrWhiteSpace(name)) return name;
+            return (DataContext as IDescribedValue)?.Name ?? "";
+        }
+
+        string lastDescription = "";
+
+        void RaiseAutomationValueChanged()
+        {
+            string description = DescribeCurrentValue();
+            if (description == lastDescription) return;
+            string old = lastDescription;
+            lastDescription = description;
+            if (AutomationPeer.ListenerExists(AutomationEvents.PropertyChanged) && UIElementAutomationPeer.FromElement(this) is ParameterSliderAutomationPeer peer)
+                peer.RaisePropertyChangedEvent(ValuePatternIdentifiers.ValueProperty, old, description);
+        }
+
+        protected override AutomationPeer OnCreateAutomationPeer() => new ParameterSliderAutomationPeer(this);
 
         private static object CoerceValue(DependencyObject element, object value)
         {
@@ -529,5 +587,47 @@ namespace BuzzGUI.Common
         }
         #endregion
 
+    }
+
+    /// <summary>
+    /// A parameter slider to screen readers: a slider named after the parameter whose value is the machine's own
+    /// text. Its arrow buttons and thumb are left out (they are mouse parts; the keys do the same).
+    /// </summary>
+    public class ParameterSliderAutomationPeer : FrameworkElementAutomationPeer, IValueProvider, IRangeValueProvider
+    {
+        public ParameterSliderAutomationPeer(ParameterSlider owner) : base(owner) { }
+
+        ParameterSlider Slider => (ParameterSlider)Owner;
+
+        protected override string GetClassNameCore() => "ParameterSlider";
+        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Slider;
+        protected override string GetNameCore() => Slider.AccessibleName();
+        protected override string GetHelpTextCore()
+        {
+            var help = base.GetHelpTextCore();
+            if (!string.IsNullOrEmpty(help)) return help;
+            var d = (Slider.DataContext as IDescribedValue)?.Description;
+            return d != null && d != Slider.AccessibleName() ? d : "";
+        }
+        protected override System.Collections.Generic.List<AutomationPeer> GetChildrenCore() => null;
+
+        public override object GetPattern(PatternInterface patternInterface) =>
+            patternInterface == PatternInterface.Value || patternInterface == PatternInterface.RangeValue ? this : base.GetPattern(patternInterface);
+
+        string IValueProvider.Value => Slider.DescribeCurrentValue();
+        bool IValueProvider.IsReadOnly => !Slider.IsEnabled;
+        void IValueProvider.SetValue(string value)
+        {
+            if (!int.TryParse(value, out int v)) throw new ArgumentException("Enter a number between " + Slider.Minimum + " and " + Slider.Maximum);
+            Slider.Value = Math.Max(Slider.Minimum, Math.Min(Slider.Maximum, v));
+        }
+
+        double IRangeValueProvider.Value => Slider.Value;
+        bool IRangeValueProvider.IsReadOnly => !Slider.IsEnabled;
+        double IRangeValueProvider.Minimum => Slider.Minimum;
+        double IRangeValueProvider.Maximum => Slider.Maximum;
+        double IRangeValueProvider.SmallChange => 1;
+        double IRangeValueProvider.LargeChange => Math.Max(1, (Slider.Maximum - Slider.Minimum) / 16);
+        void IRangeValueProvider.SetValue(double value) => Slider.Value = (int)Math.Round(Math.Max(Slider.Minimum, Math.Min(Slider.Maximum, value)));
     }
 }

@@ -60,6 +60,9 @@ namespace BuzzGUI.Common.Accessibility
 
         DescribedSlider Slider => (DescribedSlider)Owner;
 
+        // The thumb and the page buttons of the template are not separate controls for a screen reader.
+        protected override System.Collections.Generic.List<AutomationPeer>? GetChildrenCore() => null;
+
         public override object GetPattern(PatternInterface patternInterface)
         {
             if (patternInterface == PatternInterface.Value)

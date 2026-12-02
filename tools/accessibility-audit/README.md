@@ -5,7 +5,7 @@ on a hidden desktop, so it never touches your screen, keyboard or NVDA.
 
 ```powershell
 .\tools\accessibility-audit\Run-MachineAudit.ps1                       # everything, roughly 30 minutes
-.\tools\accessibility-audit\Run-MachineAudit.ps1 -Only "Pedal*"        # some machines
+.\tools\accessibility-audit\Run-MachineAudit.ps1 -Only "Pedal*,FSM*"  # some machines (wildcards, comma-separated)
 .\tools\accessibility-audit\Run-MachineAudit.ps1 -Resume               # carry on after an interrupted run
 ```
 
@@ -35,9 +35,14 @@ The results go to `build\accessibility-audit\`:
 | `results.jsonl` | One JSON line per machine; `Write-AuditReport.ps1` rebuilds the report from it. |
 | `catalogue.txt` | The machines the New machine dialog offers. |
 | `runner.log` | Progress, dialogs and errors. |
+| `focus.log` | Every keyboard focus change in ReBuzz (`REBUZZ_FOCUS_LOG`), including what a screen reader is told; names the Tab stops UI Automation can't see. |
 
 The catalogue holds only the machines the x64 build can load: 64-bit native machines and the managed
 (".NET") ones. The 32-bit DLLs in `Gear` are not offered.
+
+`-Probe script.ps1` dot-sources a script in each machine window after the audit, to try keys there: it gets
+`$h` (the window), `Press`, `Log`, `Last-Focus` and the rest of `AuditRunner.ps1`. Menus and other popups
+can't take the keyboard focus on the hidden desktop, so check those with a screen reader.
 
 Files: `Run-MachineAudit.ps1` (launcher and hidden desktop), `AuditRunner.ps1` (runs on the hidden desktop),
 `AuditNative.cs` (Win32 key posting, windows, message boxes), `Write-AuditReport.ps1`.

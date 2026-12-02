@@ -25,6 +25,7 @@ param(
     [int]$Limit = 0,
     [switch]$Resume,
     [switch]$TraceTab,
+    [string]$Probe = '',            # script run in each machine window after the audit (gets the window handle)
     [int]$TimeoutMinutes = 180
 )
 $ErrorActionPreference = 'Stop'
@@ -68,6 +69,7 @@ $runner = Join-Path $PSScriptRoot 'AuditRunner.ps1'
 $cmd = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$runner`" -Exe `"$Exe`" -OutDir `"$OutDir`" -Only `"$Only`" -Limit $Limit"
 if ($Resume) { $cmd += ' -Resume' }
 if ($TraceTab) { $cmd += ' -TraceTab' }
+if ($Probe) { $cmd += " -Probe `"$((Resolve-Path $Probe).Path)`"" }
 $runnerPid = [HiddenDesktopLauncher]::Start('ReBuzzAudit', $cmd)
 Write-Host "Audit running on a hidden desktop (runner pid $runnerPid). Progress: $OutDir\runner.log"
 

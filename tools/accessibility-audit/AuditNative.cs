@@ -29,8 +29,7 @@ public static class AuditNative
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
     [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr h);
 
-    const int VK_SHIFT = 0x10, VK_CONTROL = 0x11, VK_LSHIFT = 0xA0, VK_LCONTROL = 0xA2;
-
+    
     static uint ThreadOf(IntPtr h) { uint pid; return GetWindowThreadProcessId(h, out pid); }
 
     public static string ClassOf(IntPtr h) { var b = new StringBuilder(256); GetClassName(h, b, 256); return b.ToString(); }
@@ -103,8 +102,10 @@ public static class AuditNative
     {
         var s = new byte[256];
         GetKeyboardState(s);
-        s[VK_CONTROL] = s[VK_LCONTROL] = (byte)(ctrl ? 0x80 : 0);
-        s[VK_SHIFT] = s[VK_LSHIFT] = (byte)(shift ? 0x80 : 0);
+        // Every modifier, left and right: a stale Shift or Alt in the shared state turned Tab into Shift+Tab.
+        foreach (int vk in new[] { 0x10, 0xA0, 0xA1 }) s[vk] = (byte)(shift ? 0x80 : 0);          // Shift, LShift, RShift
+        foreach (int vk in new[] { 0x11, 0xA2, 0xA3 }) s[vk] = (byte)(ctrl ? 0x80 : 0);           // Ctrl, LCtrl, RCtrl
+        foreach (int vk in new[] { 0x12, 0xA4, 0xA5, 0x5B, 0x5C }) s[vk] = 0;                      // Alt, LAlt, RAlt, LWin, RWin
         SetKeyboardState(s);
     }
 
@@ -114,12 +115,6 @@ public static class AuditNative
     /// </summary>
     public static void Press(IntPtr hwnd, int vk, bool ctrl, bool shift, int holdMs)
     {
-        if (!ctrl && !shift)
-        {
-            PostMessage(hwnd, 0x100, (IntPtr)vk, (IntPtr)1);
-            PostMessage(hwnd, 0x101, (IntPtr)vk, unchecked((IntPtr)(int)0xC0000001));
-            return;
-        }
         uint target = ThreadOf(hwnd), me = GetCurrentThreadId();
         bool attached = AttachThreadInput(me, target, true);
         try
@@ -127,7 +122,7 @@ public static class AuditNative
             SetMods(ctrl, shift);
             PostMessage(hwnd, 0x100, (IntPtr)vk, (IntPtr)1);
             PostMessage(hwnd, 0x101, (IntPtr)vk, unchecked((IntPtr)(int)0xC0000001));
-            Thread.Sleep(holdMs);
+            Thread.Sleep(Math.Max(holdMs, 60));
         }
         finally
         {

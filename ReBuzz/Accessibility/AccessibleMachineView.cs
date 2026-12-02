@@ -617,8 +617,7 @@ namespace ReBuzz.Accessibility
 
         void AddParameterSlider(IParameter p, int track, int trackNumber)
         {
-            var name = p.GetDisplayName(track);
-            if (string.IsNullOrWhiteSpace(name)) name = p.Name;
+            var name = ParameterNames.Spoken(p, track);   // "Amp Env, Decay" for sub-parameters named " - Decay"
             if (trackNumber > 0) name = $"Track {trackNumber} {name}";
 
             int range = p.MaxValue - p.MinValue;

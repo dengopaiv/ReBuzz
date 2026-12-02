@@ -5,11 +5,12 @@
 param(
     [Parameter(Mandatory = $true)][string]$Exe,
     [Parameter(Mandatory = $true)][string]$OutDir,
-    [string]$Only = "*",          # wildcard on the catalogue entry ("Jeskola*")
+    [string]$Only = "*",          # wildcards on the catalogue entry, comma-separated ("Jeskola*,FSM*")
     [switch]$Resume,              # keep results.jsonl and skip machines already in it
     [int]$MaxTabs = 150,
     [int]$Limit = 0,              # audit at most this many machines (0: all)
-    [switch]$TraceTab             # log every Tab step (diagnosing the walk)
+    [switch]$TraceTab,            # log every Tab step (diagnosing the walk)
+    [string]$Probe = ''           # script dot-sourced in each machine window after the audit ($h, $result, Press, Log...)
 )
 $ErrorActionPreference = 'Continue'
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
@@ -18,6 +19,11 @@ $LogPath = Join-Path $OutDir 'runner.log'
 $CataloguePath = Join-Path $OutDir 'catalogue.txt'
 if (-not $Resume) { Remove-Item $ResultsPath, $LogPath -ErrorAction SilentlyContinue }
 Remove-Item (Join-Path $OutDir 'done.txt') -ErrorAction SilentlyContinue
+# ReBuzz writes every keyboard focus change here (App.xaml.cs): names the Tab stops UI Automation can't see.
+$FocusLogPath = Join-Path $OutDir 'focus.log'
+Remove-Item $FocusLogPath -ErrorAction SilentlyContinue
+$env:REBUZZ_FOCUS_LOG = $FocusLogPath
+function Last-Focus { try { $l = Get-Content $FocusLogPath -Tail 1 -ErrorAction Stop; return (($l -split "`t") | Select-Object -Skip 1) -join ' ' } catch { return '' } }
 function Log([string]$s) { Add-Content -Path $LogPath -Value ("{0:HH:mm:ss} {1}" -f (Get-Date), $s) }
 
 Add-Type -Path (Join-Path $PSScriptRoot 'AuditNative.cs')
@@ -83,7 +89,7 @@ function Alive {
 }
 
 function Press($vk, [switch]$Ctrl, [switch]$Shift) {
-    $N::Press($N::FocusWindow($script:main), $vk, $Ctrl.IsPresent, $Shift.IsPresent, 300)
+    $N::Press($N::FocusWindow($script:main), $vk, $Ctrl.IsPresent, $Shift.IsPresent, $(if ($Ctrl -or $Shift) { 300 } else { 60 }))
 }
 
 function Ensure-MachineView {
@@ -200,6 +206,8 @@ function Remove-Machine([string]$name, $result) {
     if (-not $item) { [void]$result.errors.Add("delete: machine not found in the list"); return }
     # Posted keys are sometimes dropped: try twice.
     for ($try = 0; $try -lt 2 -and $item; $try++) {
+        # Delete removes the selected machine; focusing an item doesn't select it.
+        $sel = Pattern $item ([System.Windows.Automation.SelectionItemPattern]::Pattern); if ($sel) { try { $sel.Select() } catch {} }
         try { $item.SetFocus() } catch {}
         Start-Sleep -Milliseconds 500
         Press $VK.Del
@@ -256,7 +264,7 @@ function Audit-Window([IntPtr]$h, $result) {
         elements = 0; interactive = 0; texts = 0; textSamples = (New-Object System.Collections.ArrayList)
         unnamed = (New-Object System.Collections.ArrayList); classNamed = (New-Object System.Collections.ArrayList)
         unnamedFocusable = (New-Object System.Collections.ArrayList); bareNumberValues = (New-Object System.Collections.ArrayList)
-        focusOnOpen = ''; tabStops = 0; invisibleTabStops = 0; tabUnnamed = (New-Object System.Collections.ArrayList); tabEnd = ''; notReachedByTab = (New-Object System.Collections.ArrayList)
+        focusOnOpen = ''; tabStops = 0; invisibleTabStops = 0; invisibleWhat = (New-Object System.Collections.ArrayList); tabUnnamed = (New-Object System.Collections.ArrayList); tabEnd = ''; notReachedByTab = (New-Object System.Collections.ArrayList)
         tabOrder = (New-Object System.Collections.ArrayList)
     }
     $root = $AE::FromHandle($h)
@@ -277,7 +285,7 @@ function Audit-Window([IntPtr]$h, $result) {
         if ($InteractiveTypes -contains $type) {
             $w.interactive++
             if ([string]::IsNullOrWhiteSpace($name)) { [void]$w.unnamed.Add($desc + $(if (-not $visible) { ' [hidden/disabled]' } else { '' })) }
-            elseif ($name -match '^[A-Za-z_][\w`]*(\.[A-Za-z_][\w`]*)+$') { [void]$w.classNamed.Add("$desc '$name'") }
+            elseif ($name -match '^[A-Za-z_][\w`]*(\.[A-Za-z_][\w`]*){2,}$') { [void]$w.classNamed.Add("$desc '$name'") }
             if ($type -eq 'Slider' -or $type -eq 'Spinner') {
                 $v = $e.GetCachedPropertyValue([System.Windows.Automation.ValuePattern]::ValueProperty, $true)
                 if ($v -eq $AE::NotSupported -or $v -eq $null) { $v = $e.GetCachedPropertyValue([System.Windows.Automation.RangeValuePattern]::ValueProperty, $true) }
@@ -322,15 +330,18 @@ function Audit-Window([IntPtr]$h, $result) {
                 if ($fw -ne $h) { $w.tabEnd = "Tab left the window"; break }
                 # Focus is in the window on something with no UI Automation element: a screen reader says nothing.
                 $w.invisibleTabStops++; $invisibleRun++
+                $lf = Last-Focus; if ($lf -and $w.invisibleWhat.Count -lt 30 -and -not $w.invisibleWhat.Contains($lf)) { [void]$w.invisibleWhat.Add($lf) }
                 if ($invisibleRun -ge 40) { $w.tabEnd = "Tab stays on things a screen reader cannot see"; break }
                 $prev = ''; continue
             }
             $invisibleRun = 0
-            if ($rid -eq $prev) { $stuck++; if ($stuck -ge 3) { $w.tabEnd = "Tab is stuck"; break }; continue }
+            if ($rid -eq $prev) { $stuck++; if ($stuck -ge 3) { $w.tabEnd = $(if ($root.FindFirst($TS::Descendants, (New-Object System.Windows.Automation.OrCondition((Cond $AE::ControlTypeProperty ([System.Windows.Automation.ControlType]::MenuBar)), (Cond $AE::ControlTypeProperty ([System.Windows.Automation.ControlType]::Menu)))))) { "Tab stops before a menu (menus cant take the focus on the hidden desktop; check with a screen reader)" } else { "Tab is stuck" }); break }; continue }
             $stuck = 0; $prev = $rid
             if ($rid -eq $start) { $w.tabEnd = 'Tab wraps around'; break }
-            if ($seen.ContainsKey($rid)) { $w.tabEnd = 'Tab loops without returning to the start'; break }
+            if ($seen.ContainsKey($rid) -and $seen[$rid] -eq 1) { $w.tabEnd = 'Tab loops without returning to the start'; break }
             $seen[$rid] = 1
+            # A list is reached when Tab lands on one of its items.
+            try { $up = [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($f); for ($k = 0; $up -and $k -lt 3; $k++) { $ur = Rid $up; if ($ur -and -not $seen.ContainsKey($ur)) { $seen[$ur] = 2 }; $up = [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($up) } } catch {}
             $fc = $f.Current
             $d = "$(TypeName $fc.ControlType) '$($fc.Name)'"
             if ($w.tabOrder.Count -lt 40) { [void]$w.tabOrder.Add($d) }
@@ -354,11 +365,12 @@ function Audit-MachineWindow([string]$name, $result) {
         Start-Sleep -Milliseconds 2500
         Handle-Dialogs $result 'window'
         if (-not (Alive)) { return }
-        $new = @($N::ThreadWindows($script:main) | Where-Object { $before -notcontains $_ -and $_ -ne $script:main -and $N::ClassOf($_) -ne '#32770' })
+        $new = @($N::ThreadWindows($script:main) | Where-Object { $before -notcontains $_ -and $_ -ne $script:main -and $N::ClassOf($_) -ne '#32770' -and $N::TextOf($_) -ne '' })   # untitled: tooltips and popups
     }
     if ($new.Count -eq 0) { $result.windowNote = 'Ctrl+W opened no window'; return }
     foreach ($h in $new) {
         try { Audit-Window $h $result } catch { [void]$result.errors.Add("window audit: $($_.Exception.Message)") }
+        if ($Probe) { try { . $Probe } catch { [void]$result.errors.Add("probe: $($_.Exception.Message)") } }
         Handle-Dialogs $result 'window keys'
         if (-not (Alive)) { return }
     }
@@ -402,6 +414,7 @@ function Audit-Machine([string]$choice) {
 
 # ------------------------------------------------------------------ main
 
+$OnlyPatterns = @($Only -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 $done = @{}
 if ($Resume -and (Test-Path $ResultsPath)) {
     foreach ($line in Get-Content $ResultsPath) { try { $done[($line | ConvertFrom-Json).choice] = 1 } catch {} }
@@ -414,7 +427,7 @@ try {
     Log "catalogue: $($catalogue.Count) machines"
     $count = 0
     foreach ($choice in $catalogue) {
-        if ($choice -notlike $Only -or $done.ContainsKey($choice)) { continue }
+        if (-not ($OnlyPatterns | Where-Object { $choice -like $_ }) -or $done.ContainsKey($choice)) { continue }
         if ($choice -like 'Open...,*') {
             # Polac VST's "Open..." entries open a file picker to choose a VST plugin; they are not machines.
             Add-Content -Path $ResultsPath -Value ([ordered]@{ choice = $choice; machine = ''; created = $false; skipped = 'opens a file picker to choose a VST plugin file' } | ConvertTo-Json -Compress) -Encoding UTF8

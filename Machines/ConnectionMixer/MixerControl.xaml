@@ -4,6 +4,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:l="clr-namespace:WDE.ConnectionMixer"
+             xmlns:acc="clr-namespace:BuzzGUI.Common.Accessibility;assembly=BuzzGUI.Common"
              mc:Ignorable="d" 
              d:DesignHeight="450" d:DesignWidth="800">
 <!--
@@ -74,15 +75,15 @@
                     </Grid.ColumnDefinitions>
 
                     <TextBlock Grid.Column="0" Grid.Row="0" Text="Pan" HorizontalAlignment="Center"/>
-                    <Slider x:Name="sliderPan" Minimum="0" Maximum="32768" Value="{Binding SelectedConnection.Pan}" Grid.Column="1" Grid.Row="0" HorizontalAlignment="Stretch"></Slider>
+                    <acc:DescribedSlider x:Name="sliderPan" Style="{DynamicResource {x:Type Slider}}" Minimum="0" Maximum="32768" Value="{Binding SelectedConnection.Pan}" Grid.Column="1" Grid.Row="0" HorizontalAlignment="Stretch"></acc:DescribedSlider>
                     <Menu x:Name="menuPar1" Grid.Column="0" Grid.Row="1" IsMainMenu="False"/>
-                    <Slider x:Name="sliderPar1" Value="0" Grid.Column="1" Grid.Row="1"></Slider>
+                    <acc:DescribedSlider x:Name="sliderPar1" Style="{DynamicResource {x:Type Slider}}" Value="0" Grid.Column="1" Grid.Row="1"></acc:DescribedSlider>
                     <Menu x:Name="menuPar2" Grid.Column="0" Grid.Row="2" IsMainMenu="False"/>
-                    <Slider x:Name="sliderPar2" Value="0" Grid.Column="1" Grid.Row="2"></Slider>
+                    <acc:DescribedSlider x:Name="sliderPar2" Style="{DynamicResource {x:Type Slider}}" Value="0" Grid.Column="1" Grid.Row="2"></acc:DescribedSlider>
                     <Menu x:Name="menuPar3" Grid.Column="0" Grid.Row="3" IsMainMenu="False"/>
-                    <Slider x:Name="sliderPar3" Value="0" Grid.Column="1" Grid.Row="3"></Slider>
+                    <acc:DescribedSlider x:Name="sliderPar3" Style="{DynamicResource {x:Type Slider}}" Value="0" Grid.Column="1" Grid.Row="3"></acc:DescribedSlider>
                     <Menu x:Name="menuPar4" Grid.Column="0" Grid.Row="4" IsMainMenu="False"/>
-                    <Slider x:Name="sliderPar4" Value="0" Grid.Column="1" Grid.Row="4"></Slider>
+                    <acc:DescribedSlider x:Name="sliderPar4" Style="{DynamicResource {x:Type Slider}}" Value="0" Grid.Column="1" Grid.Row="4"></acc:DescribedSlider>
                 </Grid>
                 <Grid Grid.Row="4">
                     <Grid.ColumnDefinitions>

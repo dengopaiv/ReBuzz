@@ -12,8 +12,27 @@ using System.Windows.Input;
 
 namespace BuzzGUI.ParameterWindow
 {
-    public class ParameterVM : INotifyPropertyChanged
+    public class ParameterVM : INotifyPropertyChanged, BuzzGUI.Common.Accessibility.IDescribedValue
     {
+        /// <summary>Screen readers read list rows by their data: the parameter's name, not the type name.</summary>
+        public override string ToString() { return SpokenName; }
+
+        /// <summary>The name screen readers say: "Track 2 Volume", "Input amp, Kick", "Amp Env, Decay".</summary>
+        public string SpokenName
+        {
+            get
+            {
+                string n = BuzzGUI.Common.Accessibility.ParameterNames.Spoken(parameter, track);
+                if (parameter.Group.Type == ParameterGroupType.Input)
+                    return (parameter.IndexInGroup == 0 ? "Input amp, " : parameter.IndexInGroup == 1 ? "Input pan, " : "Input, ") + n;
+                if (parameter.Group.Type == ParameterGroupType.Track)
+                    return string.Format("Track {0} {1}", track + 1, n);
+                return n;
+            }
+        }
+
+        string BuzzGUI.Common.Accessibility.IDescribedValue.Name { get { return SpokenName; } }
+
         public event PropertyChangedEventHandler PropertyChanged;
 
         readonly ParameterWindowVM window;
