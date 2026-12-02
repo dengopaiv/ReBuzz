@@ -212,6 +212,14 @@ namespace ReBuzz
 
             patternBox.SelectionChanged += (sender, e) =>
             {
+                // Deleting the open pattern refreshes the list and leaves nothing selected, which hid the editor and
+                // dropped the keyboard on the window. Open another of the machine's patterns instead (the last, as the
+                // Modern Pattern Editor does).
+                if (patternBox.SelectedItem == null && selectedMachine?.Machine?.Patterns.Any() == true)
+                {
+                    patternBox.SelectedItem = selectedMachine.Machine.Patterns.Last();
+                    return;     // SelectionChanged comes again with it
+                }
                 ReBuzz.SetPatternEditorPattern(patternBox.SelectedItem as IPattern);
                 if (ReBuzz.ActiveView == BuzzView.PatternView)
                     reBuzz.ActivatePatternEditor();

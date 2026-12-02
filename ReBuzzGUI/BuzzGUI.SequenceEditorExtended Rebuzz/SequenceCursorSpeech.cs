@@ -59,6 +59,14 @@ namespace BuzzGUI.SequenceEditor
             ScreenReader.Announce(text);
         }
 
+        /// <summary>Speaks every time: a command's result, which the user asked for.</summary>
+        void Tell(string text)
+        {
+            lastSpoken = text;
+            lastSpokenAt = DateTime.Now;
+            ScreenReader.Announce(text);
+        }
+
         /// <summary>Call after every cursor move.</summary>
         public void CursorMoved(int track, int time)
         {
@@ -97,6 +105,47 @@ namespace BuzzGUI.SequenceEditor
             var written = DescribeCell(track, editedTime);
             Say(newTime == editedTime ? written : $"{written}, now {Position(newTime)}");
         }
+
+        /// <summary>
+        /// After Shift+arrows: the cursor as usual, then what the selection covers ("selected bars 2 to 4, tracks 1 to 2").
+        /// Times are ticks (end exclusive), tracks counted from 0.
+        /// </summary>
+        public void Selected(int track, int time, int startTime, int endTime, int firstTrack, int trackCount)
+        {
+            bool trackChanged = track != lastTrack;
+            lastTrack = track;
+            lastTime = time;
+            if (suppressCount > 0 || !control.IsKeyboardFocusWithin)
+                return;
+            var cursor = trackChanged ? $"{DescribeTrack(track)}, {Position(time)}" : Position(time);
+            Say($"{cursor}, {DescribeCell(track, time)}. Selected {SelectionText(startTime, endTime, firstTrack, trackCount)}");
+        }
+
+        /// <summary>"bars 2 to 4, tracks 1 to 2" or "bar 3, track 1".</summary>
+        public string SelectionText(int startTime, int endTime, int firstTrack, int trackCount)
+        {
+            var tsl = timeSignatures();
+            int first = BarOf(tsl, startTime), last = BarOf(tsl, Math.Max(startTime, endTime - 1));
+            var bars = first == last ? $"bar {first}" : $"bars {first} to {last}";
+            var tracks = trackCount <= 1 ? $"track {firstTrack + 1}" : $"tracks {firstTrack + 1} to {firstTrack + trackCount}";
+            return $"{bars}, {tracks}";
+        }
+
+        /// <summary>The result of a command the user gave (keys or menu): spoken even while a menu has the focus.</summary>
+        public void Announce(string text) => Tell(text);
+
+        public void CutOrCopied(bool cut, int startTime, int endTime, int firstTrack, int trackCount) =>
+            Tell($"{(cut ? "Cut" : "Copied")} {SelectionText(startTime, endTime, firstTrack, trackCount)}");
+
+        public void CannotCutOrCopy() => Tell("Nothing selected. Shift and the arrow keys select.");
+
+        public void Pasted(int track, int time) => Tell($"Pasted at {Position(time)}, now {DescribeCell(track, time)}");
+
+        public void CannotPaste(bool hasData, int firstTrack) =>
+            Tell(hasData ? $"Paste only into track {firstTrack + 1}, the track it was copied from" : "Nothing copied");
+
+        /// <summary>Loop start, loop end or song end set.</summary>
+        public void MarkerSet(string what, int time) => Tell($"{what} {Position(time)}");
 
         /// <summary>After Backspace cleared the bar before the cursor.</summary>
         public void Cleared(int track, int time)
@@ -147,7 +196,10 @@ namespace BuzzGUI.SequenceEditor
         public string Position(int time) => PositionText(timeSignatures(), time);
 
         /// <summary>"bar 3, tick 32": bars counted from 1, using the song's time signatures.</summary>
-        public static string PositionText(TimeSignatureList? tsl, int time)
+        public static string PositionText(TimeSignatureList? tsl, int time) => $"bar {BarOf(tsl, time)}, tick {time}";
+
+        /// <summary>The bar <paramref name="time"/> is in, counted from 1.</summary>
+        public static int BarOf(TimeSignatureList? tsl, int time)
         {
             int bar = 1;
             if (tsl != null)
@@ -161,7 +213,7 @@ namespace BuzzGUI.SequenceEditor
                 }
                 bar = Math.Max(1, bar);
             }
-            return $"bar {bar}, tick {time}";
+            return bar;
         }
 
         public string DescribeTrack(int track)

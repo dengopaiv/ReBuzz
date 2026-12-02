@@ -71,7 +71,7 @@
                     <ComboBox Name="rowsPerBeatCb" Margin="4,4,4,4" HorizontalAlignment="Right" Width="60" Grid.Row="2" Grid.Column="1"></ComboBox>
                 </Grid>
 
-                <ScrollViewer Grid.Row="1" Height="200"  HorizontalAlignment="Stretch" VerticalAlignment="Stretch" VerticalScrollBarVisibility="Visible" HorizontalScrollBarVisibility="Auto">
+                <ScrollViewer Grid.Row="1" Focusable="False" Height="200"  HorizontalAlignment="Stretch" VerticalAlignment="Stretch" VerticalScrollBarVisibility="Visible" HorizontalScrollBarVisibility="Auto">
                     <TreeView Style="{DynamicResource TreeViewStyle1}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="4,4,4,4" x:Name="treeView1" 
                     ItemContainerStyle="{DynamicResource TreeViewItemContainerStyle1}"
                     ItemTemplate="{DynamicResource CheckBoxItemTemplate}" />

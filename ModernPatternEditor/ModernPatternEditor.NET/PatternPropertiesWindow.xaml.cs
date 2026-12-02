@@ -48,6 +48,27 @@ namespace WDE.ModernPatternEditor
             {
                 treeView1.ItemsSource = SetTree();
             };
+
+            // Screen readers: the labels beside the boxes are separate texts, and the tree's check boxes can't take
+            // the keyboard. Space on a tree item checks or unchecks it (a machine or group: everything in it).
+            System.Windows.Automation.AutomationProperties.SetName(patternNameTb, "Name");
+            System.Windows.Automation.AutomationProperties.SetName(patternLenghtCb, "Length in beats");
+            System.Windows.Automation.AutomationProperties.SetName(rowsPerBeatCb, "Rows per beat");
+            System.Windows.Automation.AutomationProperties.SetName(treeView1, "Columns shown in the pattern");
+            System.Windows.Automation.AutomationProperties.SetHelpText(treeView1,
+                "Machines, then Pattern Editor and Parameters, then each column. Space checks or unchecks. Right opens a branch.");
+            treeView1.PreviewKeyDown += (sender, e) =>
+            {
+                if (e.Key != System.Windows.Input.Key.Space || System.Windows.Input.Keyboard.Modifiers != System.Windows.Input.ModifierKeys.None)
+                    return;
+                if (treeView1.SelectedItem is TreeViewModel item)
+                {
+                    item.IsChecked = item.IsChecked != true;
+                    BuzzGUI.Common.Accessibility.ScreenReader.Announce(item.StateText);
+                    e.Handled = true;
+                }
+            };
+            Loaded += (sender, args) => patternNameTb.Focus();
         }
 
         public List<TreeViewModel> MachineVM { get; set; }
@@ -198,6 +219,12 @@ namespace WDE.ModernPatternEditor
 
         public string Name { get; set; }
         public List<TreeViewModel> Children { get; private set; }
+
+        /// <summary>"checked", "not checked" or "partly checked" (some of what is in it).</summary>
+        public string StateText => IsChecked == true ? "checked" : IsChecked == false ? "not checked" : "partly checked";
+
+        /// <summary>What a screen reader says for the tree item: "Cutoff, checked".</summary>
+        public override string ToString() => $"{Name}, {StateText}";
         public bool IsInitiallySelected { get; private set; }
 
         bool? _isChecked = false;

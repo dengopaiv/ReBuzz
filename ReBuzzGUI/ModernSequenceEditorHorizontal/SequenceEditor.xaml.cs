@@ -255,6 +255,10 @@ namespace WDE.ModernSequenceEditorHorizontal
             (trackHeaderStack.Children[i] as TrackHeaderControl).Sequence = seq;
         }
 
+        // Said after the closing menu has given the focus back, which speaks the cursor.
+        void AnnounceAddedTrack() => Dispatcher.BeginInvoke(new Action(() =>
+            speech?.Announce($"Added {speech.DescribeTrack(song.Sequences.Count - 1)}")), System.Windows.Threading.DispatcherPriority.ContextIdle);
+
         void TrackCountChanged()
         {
             viewSettings.TrackCount = trackStack.Children.Count;
@@ -264,6 +268,8 @@ namespace WDE.ModernSequenceEditorHorizontal
 
             if (cursorElement.Row >= viewSettings.TrackCount)
                 cursorElement.Row = viewSettings.TrackCount - 1;
+            else if (cursorElement.Row < 0 && viewSettings.TrackCount > 0)
+                cursorElement.Row = 0;       // the last track was deleted and one came back (undo): the keyboard was dead
         }
 
         void SetMarkerPosition(MarkerControl m, int p)
@@ -1062,12 +1068,12 @@ namespace WDE.ModernSequenceEditorHorizontal
                     }
                     else if (e.Key == Key.Up)
                     {
-                        if (MoveTrackUpCommand.CanExecute(null)) MoveTrackUpCommand.Execute(null);
+                        if (MoveTrackUpCommand.CanExecute(null)) MoveTrackUpCommand.Execute(null); else speech?.Announce("Already the first track");
                         e.Handled = true;
                     }
                     else if (e.Key == Key.Down)
                     {
-                        if (MoveTrackDownCommand.CanExecute(null)) MoveTrackDownCommand.Execute(null);
+                        if (MoveTrackDownCommand.CanExecute(null)) MoveTrackDownCommand.Execute(null); else speech?.Announce("Already the last track");
                         e.Handled = true;
                     }
                 }
@@ -1124,7 +1130,7 @@ namespace WDE.ModernSequenceEditorHorizontal
             AddTrackCommand = new SimpleCommand
             {
                 CanExecuteDelegate = x => true,
-                ExecuteDelegate = machine => { Do(new AddSequenceAction(machine as IMachine)); }
+                ExecuteDelegate = machine => { Do(new AddSequenceAction(machine as IMachine)); AnnounceAddedTrack(); }
             };
 
             DeleteTrackCommand = new SimpleCommand
@@ -1134,8 +1140,10 @@ namespace WDE.ModernSequenceEditorHorizontal
                 {
                     //if (MessageBox.Show("Sure?", "Delete Track " + SelectedSequence.Machine.Name, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
                     {
+                        var gone = speech?.DescribeTrack(CursorRow);
                         Do(new DeleteSequenceAction(SelectedSequence));
-                        MoveCursor(CursorTime, 0);
+                        using (speech?.Suppress()) MoveCursor(CursorTime, 0);
+                        speech?.Announce($"Deleted {gone}. Now {speech?.DescribeTrack(CursorRow)}");
                     }
                     Focus();
                 }
@@ -1147,7 +1155,7 @@ namespace WDE.ModernSequenceEditorHorizontal
                 ExecuteDelegate = x =>
                 {
                     Do(new SwapSequencesAction(SelectedSequence, song.Sequences[CursorRow - 1]));
-                    MoveCursorDelta(0, -1, int.MaxValue, false);
+                    using (speech?.Suppress()) MoveCursorDelta(0, -1, int.MaxValue, false); speech?.Announce($"Moved, now {speech.DescribeTrack(CursorRow)}");
                 }
             };
 
@@ -1157,7 +1165,7 @@ namespace WDE.ModernSequenceEditorHorizontal
                 ExecuteDelegate = x =>
                 {
                     Do(new SwapSequencesAction(SelectedSequence, song.Sequences[CursorRow + 1]));
-                    MoveCursorDelta(0, 1, int.MaxValue, false);
+                    using (speech?.Suppress()) MoveCursorDelta(0, 1, int.MaxValue, false); speech?.Announce($"Moved, now {speech.DescribeTrack(CursorRow)}");
                 }
             };
 
@@ -1166,7 +1174,7 @@ namespace WDE.ModernSequenceEditorHorizontal
                 CanExecuteDelegate = x => true,
                 ExecuteDelegate = x =>
                 {
-                    Do(new SetMarkerAction(song, SongMarkers.LoopStart, CursorTime));
+                    Do(new SetMarkerAction(song, SongMarkers.LoopStart, CursorTime)); speech?.MarkerSet("Loop start", CursorTime);
                 }
             };
 
@@ -1180,9 +1188,9 @@ namespace WDE.ModernSequenceEditorHorizontal
                     using (new ActionGroup(viewSettings.EditContext.ActionStack))
                     {
                         if (song.LoopEnd != t)
-                            Do(new SetMarkerAction(song, SongMarkers.LoopEnd, t));
+                            { Do(new SetMarkerAction(song, SongMarkers.LoopEnd, t)); speech?.MarkerSet("Loop end", t); }
                         else
-                            Do(new SetMarkerAction(song, SongMarkers.SongEnd, t));
+                            { Do(new SetMarkerAction(song, SongMarkers.SongEnd, t)); speech?.MarkerSet("Song end", t); }
                     }
 
                     timeLineElement.InvalidateVisual();
@@ -1289,7 +1297,7 @@ namespace WDE.ModernSequenceEditorHorizontal
                 CanExecuteDelegate = x => selectionLayer.SelectionNotEmpty,
                 ExecuteDelegate = x =>
                 {
-                    Do(new CutOrCopySequenceEventsAction(song, selectionLayer.Rect, clipboard, true));
+                    { var sp = SelectionSpan(); Do(new CutOrCopySequenceEventsAction(song, selectionLayer.Rect, clipboard, true)); speech?.CutOrCopied(true, sp.start, sp.end, sp.track, sp.count); }
                 }
             };
 
@@ -1298,7 +1306,7 @@ namespace WDE.ModernSequenceEditorHorizontal
                 CanExecuteDelegate = x => selectionLayer.SelectionNotEmpty,
                 ExecuteDelegate = x =>
                 {
-                    Do(new CutOrCopySequenceEventsAction(song, selectionLayer.Rect, clipboard, false));
+                    { var sp = SelectionSpan(); Do(new CutOrCopySequenceEventsAction(song, selectionLayer.Rect, clipboard, false)); speech?.CutOrCopied(false, sp.start, sp.end, sp.track, sp.count); }
                 }
             };
 
@@ -1307,7 +1315,7 @@ namespace WDE.ModernSequenceEditorHorizontal
                 CanExecuteDelegate = x => clipboard.ContainsData && CursorRow == clipboard.FirstTrack,
                 ExecuteDelegate = x =>
                 {
-                    Do(new PasteSequenceEventsAction(song, CursorTime, clipboard));
+                    Do(new PasteSequenceEventsAction(song, CursorTime, clipboard)); speech?.Pasted(CursorRow, CursorTime);
                 }
             };
 
@@ -2030,7 +2038,56 @@ namespace WDE.ModernSequenceEditorHorizontal
                 selectionLayer.UpdateSelect(new Point(CursorTime, CursorRow));
 
             MainSeqenceEditor.MoveCursorMain(cursorElement.Time, cursorElement.Row);
-            speech?.CursorMoved(CursorRow, CursorTime);
+            SpeakMove(select);
+        }
+
+        // ---- Screen reader: selection and command results (see SequenceCursorSpeech).
+
+        /// <summary>The selection as ticks (end exclusive) and tracks.</summary>
+        (int start, int end, int track, int count) SelectionSpan()
+        {
+            var r = selectionLayer.Rect;
+            return ((int)r.X, (int)(r.X + r.Width), (int)r.Y, (int)r.Height);
+        }
+
+        void SpeakMove(bool select)
+        {
+            if (select && selectionLayer.SelectionNotEmpty)
+            {
+                var s = SelectionSpan();
+                speech?.Selected(CursorRow, CursorTime, s.start, s.end, s.track, s.count);
+            }
+            else
+                speech?.CursorMoved(CursorRow, CursorTime);
+        }
+
+        /// <summary>
+        /// Copy, cut, paste, undo and redo from the main window (Ctrl+C... and the Edit menu): done when possible, and
+        /// either way the screen reader hears what happened or why not.
+        /// </summary>
+        public void RunCommand(BuzzCommand cmd)
+        {
+            switch (cmd)
+            {
+                case BuzzCommand.Copy:
+                case BuzzCommand.Cut:
+                    var c = cmd == BuzzCommand.Cut ? CutCommand : CopyCommand;
+                    if (c.CanExecute(null)) c.Execute(null);
+                    else speech?.CannotCutOrCopy();
+                    break;
+                case BuzzCommand.Paste:
+                    if (PasteCommand.CanExecute(null)) PasteCommand.Execute(null);
+                    else speech?.CannotPaste(clipboard.ContainsData, clipboard.ContainsData ? clipboard.FirstTrack : 0);
+                    break;
+                case BuzzCommand.Undo:
+                    if (UndoCommand.CanExecute(null)) { UndoCommand.Execute(null); speech?.Announce("Undo"); }
+                    else speech?.Announce("Nothing to undo");
+                    break;
+                case BuzzCommand.Redo:
+                    if (RedoCommand.CanExecute(null)) { RedoCommand.Execute(null); speech?.Announce("Redo"); }
+                    else speech?.Announce("Nothing to redo");
+                    break;
+            }
         }
 
         public void UpdateSelectedRow()

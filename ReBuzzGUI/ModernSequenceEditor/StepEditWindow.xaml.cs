@@ -34,6 +34,11 @@ namespace WDE.ModernSequenceEditor
             }
 
 
+            // Screen readers: the window is only this box (the bar length in ticks the time signature sets).
+            Title = "Bar length in ticks, 4 to 512";
+            System.Windows.Automation.AutomationProperties.SetName(textBox, "Bar length in ticks, 4 to 512");
+            System.Windows.Automation.AutomationProperties.SetHelpText(textBox, "16 is a 4/4 bar at 4 ticks per beat. Enter sets it, Escape cancels.");
+
             textBox.Focus();
         }
 
@@ -50,6 +55,13 @@ namespace WDE.ModernSequenceEditor
                 this.DialogResult = false;
                 this.Close();
                 e.Handled = true;
+            }
+
+            if (e.Key == Key.Return && invalid)
+            {
+                BuzzGUI.Common.Accessibility.ScreenReader.Announce("Not a bar length from 4 to 512");
+                e.Handled = true;
+                return;
             }
 
             if (e.Key == Key.Return && !invalid)

@@ -74,6 +74,53 @@ namespace WDE.ModernPatternEditor
             ScreenReader.Announce(text);
         }
 
+        /// <summary>
+        /// After Shift+arrows: the cursor as usual, then what the selection covers ("Selected rows 0 to 7, Cutoff, Track 1").
+        /// <paramref name="before"/> is where the cursor was, so a move into another column still names it.
+        /// </summary>
+        public void Selected(PatternVM pattern, Digit before, Digit p, Selection s)
+        {
+            if (pattern == null || pattern.ColumnSets.Count == 0)
+                return;
+            UpdateAutomationName(pattern);
+            Remember(pattern, p);
+            if (suppressCount > 0 || !control.IsKeyboardFocusWithin)
+                return;
+            bool sameColumn = before.ColumnSet == p.ColumnSet && before.Column == p.Column;
+            var cursor = sameColumn
+                ? $"row {Row(pattern, p)}, {Value(pattern, p)}"
+                : $"{ColumnName(pattern, p)}, row {Row(pattern, p)}, {Value(pattern, p)}";
+            ScreenReader.Announce(s.Active ? $"{cursor}. Selected {SelectionText(pattern, s)}" : cursor);
+        }
+
+        /// <summary>"rows 0 to 7, Cutoff, Track 1" or "rows 0 to 7, 3 columns, Note, Track 1 to Volume, Track 2".</summary>
+        public static string SelectionText(PatternVM pattern, Selection s)
+        {
+            var tl = s.Bounds.Item1;
+            var br = s.Bounds.Item2;
+            int r1 = Row(pattern, tl), r2 = Row(pattern, br);
+            var rows = r1 == r2 ? $"row {r1}" : $"rows {r1} to {r2}";
+            int columns = 1;
+            var cd = tl;
+            while (!(cd.ColumnSet == br.ColumnSet && cd.Column == br.Column) && columns < 10000)
+            {
+                var next = cd.RightColumn;
+                if (next.ColumnSet == cd.ColumnSet && next.Column == cd.Column)
+                    break;      // the last column
+                cd = next;
+                columns++;
+            }
+            return columns == 1
+                ? $"{rows}, {ColumnName(pattern, tl)}"
+                : $"{rows}, {columns} columns, {ColumnName(pattern, tl)} to {ColumnName(pattern, br)}";
+        }
+
+        /// <summary>The result of a command the user gave (keys or menu): spoken even while a menu has the focus.</summary>
+        public void Tell(string text) => ScreenReader.Announce(text);
+
+        /// <summary>Row number as spoken (from 0, as in the editor).</summary>
+        public static int RowOf(PatternVM pattern, Digit p) => Row(pattern, p);
+
         /// <summary>Speak the value written at <paramref name="p"/> (after an edit).</summary>
         public void ValueEntered(PatternVM pattern, Digit p)
         {

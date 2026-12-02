@@ -443,6 +443,7 @@ namespace WDE.ModernPatternEditor
                 CanExecuteDelegate = x => SelectedMachine != null,
                 ExecuteDelegate = x =>
                 {
+                    patternControl.AnnounceAfterPatternChange("New pattern. ");
                     DoAction(new CreatePatternAction(SelectedMachine.Machine, SelectedMachine.Machine.GetNewPatternName(),
                         SelectedMachine.SelectedPattern != null ? SelectedMachine.SelectedPattern.Pattern.Length : Global.GeneralSettings.PatternLength));
                     patternControl.Focus();
@@ -454,6 +455,7 @@ namespace WDE.ModernPatternEditor
                 CanExecuteDelegate = x => SelectedMachine != null && SelectedMachine.SelectedPattern != null,
                 ExecuteDelegate = x =>
                 {
+                    patternControl.AnnounceAfterPatternChange($"Copy of pattern {SelectedMachine.SelectedPattern.Pattern.Name}. ");
                     DoAction(new CreatePatternAction(SelectedMachine.Machine, SelectedMachine.Machine.GetNewPatternName(), 0, SelectedMachine.SelectedPattern.Pattern));
                     patternControl.Focus();
                 }
@@ -464,8 +466,11 @@ namespace WDE.ModernPatternEditor
                 CanExecuteDelegate = x => SelectedMachine != null && SelectedMachine.SelectedPattern != null,
                 ExecuteDelegate = x =>
                 {
+                    patternControl.AnnounceAfterPatternChange($"Deleted pattern {SelectedMachine.SelectedPattern.Pattern.Name}. ");
                     DoAction(new DeletePatternAction(SelectedMachine.SelectedPattern.Pattern));
                     patternControl.Focus();
+                    // The deleted pattern's view had the keyboard; it lands on the window once the next pattern is shown.
+                    patternControl.RefocusWhenReady();
                 }
             };
 

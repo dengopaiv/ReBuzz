@@ -60,5 +60,13 @@ out-of-range value refused, a value set):
 .\tools\accessibility-audit\Run-MachineAudit.ps1 -Only "FSM KickXP*" -Probe .\tools\accessibility-audit\probes\parameter-window.ps1 -OutDir build\audit-probe
 ```
 
+`probes\pattern-and-sequence.ps1` closes the machine window and tries the pattern and sequence editors:
+selections, clipboard, new / copy / delete pattern, the pattern properties dialog, deleting a track and undoing
+it, moving a track, loop markers and the time signature box. It logs what was said after each key:
+
+```powershell
+.\tools\accessibility-audit\Run-MachineAudit.ps1 -Only "FSM KickXP*" -Probe .\tools\accessibility-audit\probes\pattern-and-sequence.ps1 -OutDir build\audit-probe
+```
+
 Files: `Run-MachineAudit.ps1` (launcher and hidden desktop), `AuditRunner.ps1` (runs on the hidden desktop),
 `AuditNative.cs` (Win32 key posting, windows, message boxes), `Write-AuditReport.ps1`.

@@ -82,9 +82,18 @@ Connections: Enter goes to volume and pan, Ctrl+G goes to the machine at the oth
 Pattern editor: the editor's normal keys, plus **Shift+Enter** inserts a row and **Shift+Backspace**
 deletes one (screen reader safe alternatives to Insert and Delete). Moving down a column says
 "row 5, C 4"; moving to another column also says the column and track; Right/Left inside a field
-says the digit. The editor's own pattern keys: **Ctrl+Enter** new pattern, **Ctrl+Shift+Enter** copy of
-this pattern, **Ctrl+Delete** delete the pattern, **Ctrl+Backspace** pattern properties (name, length);
-F1 shows the editor's key help on screen. These pattern keys don't say anything yet.
+says the digit. F1 shows the editor's key help on screen.
+
+| Key | Action |
+|---|---|
+| Shift+arrows, Shift+Page Up / Page Down, Shift+Home / End | Select; says the cursor, then the selection ("Selected rows 0 to 7, 2 columns, Cutoff, Track 0 to Volume, Track 0") |
+| Ctrl+A | Select the track; again, everything |
+| Ctrl+U | Clear the selection |
+| Ctrl+X / Ctrl+C / Ctrl+V | Cut / copy / paste; says what was cut or copied, or where it was pasted |
+| Ctrl+R / Ctrl+I / Ctrl+W | Randomize, interpolate, roll the selection (says which rows, or to select some first) |
+| Ctrl+Enter / Ctrl+Shift+Enter | New pattern / copy of this pattern, then its name, machine and length are spoken |
+| Ctrl+Delete | Delete this pattern; the next one is opened and spoken |
+| Ctrl+Backspace | Pattern properties: name, length in beats, rows per beat, and a tree of the columns shown (Space checks or unchecks) |
 
 ## Sequence editor
 
@@ -104,14 +113,15 @@ current position.
 | Ctrl+I / Ctrl+D | Insert / delete a bar in all tracks |
 | Enter | Edit the pattern under the cursor (an Envelope Block pattern opens the [envelope editor](#envelope-editor-envelope-block); "Edit Pattern" in the menu still opens the pattern editor) |
 | Ctrl+M / Ctrl+L | Mute / solo the track |
-| Shift+arrows | Select (the selection is not spoken yet) |
-| Ctrl+X / Ctrl+C / Ctrl+V | Cut / copy / paste the selection |
-| Ctrl+Z / Ctrl+Y | Undo / redo |
-| Ctrl+B / Ctrl+E | Set the song start / end at the cursor |
-| Ctrl+T | Time signature |
-| Ctrl+Up / Ctrl+Down | Move the track up / down |
-| Ctrl+Delete | Delete the track |
-| **Applications key**, Shift+F10, Ctrl+Enter | Menu with every action and its key: Place Pattern (lists the track's patterns with their keys), Add Track, Delete Track, Set Start / End, time signature, copy and paste... |
+| Shift+arrows | Select; says the cursor, then the selection ("Selected bars 1 to 3, tracks 1 to 2") |
+| Ctrl+X / Ctrl+C / Ctrl+V | Cut / copy / paste the selection; says what, or why not ("Nothing selected", "Paste only into track 2, the track it was copied from") |
+| Ctrl+Z / Ctrl+Y | Undo / redo ("Undo", "Nothing to undo") |
+| Ctrl+B | Loop start at the cursor |
+| Ctrl+E | Loop end at the end of the bar; when the loop end is already there, the song end |
+| Ctrl+T | Time signature: a box for the bar length in ticks (4 to 512) |
+| Ctrl+Up / Ctrl+Down | Move the track up / down; says its new place, or that it is already the first / last (Ctrl+Left / Ctrl+Right when tracks are columns) |
+| Ctrl+Delete | Delete the track; says which one, and which one the cursor is on now |
+| **Applications key**, Shift+F10, Ctrl+Enter | Menu with every action and its key: Place Pattern (lists the track's patterns with their keys), Add Track, Delete Track, Set Start / End (the loop start and end), time signature, copy and paste... |
 | Tab | Editor, Add track, Steps, Zoom, Patterns list, and back to the editor |
 
 Shift+Enter used to switch to the sequence view; F4 does that.
@@ -444,7 +454,8 @@ x:Name, what a screen reader is told (or `peer=none` when it is told nothing) an
 a hidden desktop. It reads each machine's parameters and window as UI Automation sees them, Tabs through the
 window, and writes a report. See `tools/accessibility-audit/README.md`. Probe scripts in
 `tools/accessibility-audit/probes/` check one machine's window in depth (the Connection Mixer's menus and dB
-keys, the standard parameter window's menu and number box), using `-Only` and `-Probe`.
+keys, the standard parameter window's menu and number box) or the pattern and sequence editors
+(`pattern-and-sequence.ps1`), using `-Only` and `-Probe`.
 
 **Unit tests** for the shared logic (envelope point keys, hit detection, dB steps), after a build:
 
@@ -484,8 +495,6 @@ Code:
 - Native plugin windows the plugin draws itself (they expose nothing to screen readers).
 - The dialogs some waveform edits open (gain, pitch, tempo, rate, noise suppression) are ReBuzz's own and not yet checked with a screen reader.
 - Copy/paste of machines in the machine list.
-- Selections in the sequence and pattern editors are not spoken; the pattern editor's new / copy / delete
-  pattern keys and its pattern properties dialog say nothing yet.
 
 Not planned: VST plugins (hosted by Polac VST machines) and their windows. This fork is about Buzz machines;
 use a host such as REAPER for VST plugins.

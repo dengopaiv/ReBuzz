@@ -434,31 +434,8 @@ namespace ReBuzz
                         {
                             if (seqenceEditor.IsKeyboardFocused)
                             {
-                                if (cmd == BuzzCommand.Copy)
-                                {
-                                    if (seqenceEditor.CopyCommand.CanExecute(null))
-                                        seqenceEditor.CopyCommand.Execute(null);
-                                }
-                                else if (cmd == BuzzCommand.Cut)
-                                {
-                                    if (seqenceEditor.CutCommand.CanExecute(null))
-                                        seqenceEditor.CutCommand.Execute(null);
-                                }
-                                else if (cmd == BuzzCommand.Paste)
-                                {
-                                    if (seqenceEditor.PasteCommand.CanExecute(null))
-                                        seqenceEditor.PasteCommand.Execute(null);
-                                }
-                                else if (cmd == BuzzCommand.Undo)
-                                {
-                                    if (seqenceEditor.UndoCommand.CanExecute(null))
-                                        seqenceEditor.UndoCommand.Execute(null);
-                                }
-                                else if (cmd == BuzzCommand.Redo)
-                                {
-                                    if (seqenceEditor.RedoCommand.CanExecute(null))
-                                        seqenceEditor.RedoCommand.Execute(null);
-                                }
+                                // Done when possible, and spoken either way.
+                                seqenceEditor.RunCommand(cmd);
                             }
                             else
                             {
@@ -523,59 +500,11 @@ namespace ReBuzz
                             // FIXME
                             if (generalSettings.SequenceView == SequenceEditorType.ModernVertical)
                             {
-                                if (cmd == BuzzCommand.Copy)
-                                {
-                                    if (ModernSequenceEditor.CopyCommand.CanExecute(null))
-                                        ModernSequenceEditor.CopyCommand.Execute(null);
-                                }
-                                else if (cmd == BuzzCommand.Cut)
-                                {
-                                    if (ModernSequenceEditor.CutCommand.CanExecute(null))
-                                        ModernSequenceEditor.CutCommand.Execute(null);
-                                }
-                                else if (cmd == BuzzCommand.Paste)
-                                {
-                                    if (ModernSequenceEditor.PasteCommand.CanExecute(null))
-                                        ModernSequenceEditor.PasteCommand.Execute(null);
-                                }
-                                else if (cmd == BuzzCommand.Undo)
-                                {
-                                    if (ModernSequenceEditor.UndoCommand.CanExecute(null))
-                                        ModernSequenceEditor.UndoCommand.Execute(null);
-                                }
-                                else if (cmd == BuzzCommand.Redo)
-                                {
-                                    if (ModernSequenceEditor.RedoCommand.CanExecute(null))
-                                        ModernSequenceEditor.RedoCommand.Execute(null);
-                                }
+                                ModernSequenceEditor.RunCommand(cmd);    // done when possible, and spoken either way
                             }
                             else
                             {
-                                if (cmd == BuzzCommand.Copy)
-                                {
-                                    if (ModernSequenceEditorHorizontal.CopyCommand.CanExecute(null))
-                                        ModernSequenceEditorHorizontal.CopyCommand.Execute(null);
-                                }
-                                else if (cmd == BuzzCommand.Cut)
-                                {
-                                    if (ModernSequenceEditorHorizontal.CutCommand.CanExecute(null))
-                                        ModernSequenceEditorHorizontal.CutCommand.Execute(null);
-                                }
-                                else if (cmd == BuzzCommand.Paste)
-                                {
-                                    if (ModernSequenceEditorHorizontal.PasteCommand.CanExecute(null))
-                                        ModernSequenceEditorHorizontal.PasteCommand.Execute(null);
-                                }
-                                else if (cmd == BuzzCommand.Undo)
-                                {
-                                    if (ModernSequenceEditorHorizontal.UndoCommand.CanExecute(null))
-                                        ModernSequenceEditorHorizontal.UndoCommand.Execute(null);
-                                }
-                                else if (cmd == BuzzCommand.Redo)
-                                {
-                                    if (ModernSequenceEditorHorizontal.RedoCommand.CanExecute(null))
-                                        ModernSequenceEditorHorizontal.RedoCommand.Execute(null);
-                                }
+                                ModernSequenceEditorHorizontal.RunCommand(cmd);    // done when possible, and spoken either way
                             }
                         }
                         break;

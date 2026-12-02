@@ -64,7 +64,10 @@ namespace WDE.ModernPatternEditor
                     pattern.PropertyChanged -= pattern_PropertyChanged;
                 }
 
+                bool changed = !ReferenceEquals(pattern, value);
                 pattern = value;
+                if (changed && value != null && IsKeyboardFocusWithin)
+                    AnnouncePatternSoon();
 
                 if (pattern != null)
                 {
@@ -78,6 +81,72 @@ namespace WDE.ModernPatternEditor
                 rowNumberPlayPosRectangle.Visibility = playPosRectangle.Visibility = Visibility.Collapsed;
                 patternSV.ScrollToVerticalOffset(pattern != null ? pattern.ScrollPosition : 0.0);
             }
+        }
+
+        /// <summary>
+        /// Said before the next pattern announcement ("New pattern. "), set by the pattern commands (new, copy, delete).
+        /// If no other pattern comes, it is said on its own.
+        /// </summary>
+        internal void AnnounceAfterPatternChange(string what)
+        {
+            pendingAnnouncement = what;
+            // Normally the next pattern's announcement says it; if none comes, it is said on its own.
+            var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(700) };
+            timer.Tick += (s, e) =>
+            {
+                timer.Stop();
+                if (pendingAnnouncement == null) return;
+                speech.Tell(pattern?.Pattern == null ? pendingAnnouncement + "No pattern." : pendingAnnouncement.TrimEnd(' ', '.'));
+                pendingAnnouncement = null;
+            };
+            timer.Start();
+        }
+
+        /// <summary>Gives the keyboard back to the editor once it can take it (after the pattern it showed was deleted).</summary>
+        internal void RefocusWhenReady()
+        {
+            // The pattern is removed from the editor a little later (from the engine), which drops the focus on the
+            // window; for a second, put it back whenever it is lost.
+            int ticks = 0;
+            var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
+            timer.Tick += (s, e) =>
+            {
+                if (++ticks >= 12) timer.Stop();
+                var w = Window.GetWindow(this);
+                if (!IsKeyboardFocusWithin && IsVisible && (Keyboard.FocusedElement == null || ReferenceEquals(Keyboard.FocusedElement, w)))
+                    Focus();
+            };
+            timer.Start();
+        }
+
+        string pendingAnnouncement;
+
+        bool patternAnnounceScheduled;
+        object lastAnnouncedPattern;
+        DateTime lastAnnouncedAt;
+
+        /// <summary>
+        /// Screen reader: the keyboard came into the editor, or another pattern is open while it is here (new, copy,
+        /// delete, chosen). Several of these come together; one announcement is made, with the pending prefix.
+        /// </summary>
+        void AnnouncePatternSoon()
+        {
+            if (patternAnnounceScheduled) return;
+            patternAnnounceScheduled = true;
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                patternAnnounceScheduled = false;
+                if (pattern?.Pattern == null || !IsKeyboardFocusWithin) return;
+                var ip = pattern.Pattern;
+                if (pendingAnnouncement == null && ReferenceEquals(ip, lastAnnouncedPattern) && (DateTime.Now - lastAnnouncedAt).TotalSeconds < 1.5)
+                    return;     // the same pattern again, as focus settles
+                var prefix = pendingAnnouncement ?? "";
+                pendingAnnouncement = null;
+                lastAnnouncedPattern = ip;
+                lastAnnouncedAt = DateTime.Now;
+                speech.Reset();
+                speech.SpeakFull(pattern, $"{prefix}Pattern {ip.Name}, {ip.Machine?.Name}, length {ip.Length}. ");
+            }), System.Windows.Threading.DispatcherPriority.Background);
         }
 
         void pattern_PropertyChanged(object sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -372,8 +441,7 @@ namespace WDE.ModernPatternEditor
                 if ((bool)e.NewValue && pattern != null)
                 {
                     speech.Reset();
-                    var ip = pattern.Pattern;
-                    speech.SpeakFull(pattern, ip == null ? "" : $"Pattern {ip.Name}, {ip.Machine?.Name}, length {ip.Length}. ");
+                    AnnouncePatternSoon();      // focus also passes through here when a pattern is made or deleted
                 }
             };
             contextMenu.DataContext = this;
@@ -800,6 +868,7 @@ namespace WDE.ModernPatternEditor
                         selection = Selection.Start(pattern.CursorPosition).SetEnd(pattern.CursorPosition);
 
                     DoAction(new CutOrCopyPatternEventsAction(Editor.MPEPatternsDB.GetMPEPattern(pattern.Pattern), selection, PatternEditor.clipboard, true));
+                    speech.Tell("Cut " + PatternCursorSpeech.SelectionText(pattern, selection));
                 }
             };
 
@@ -812,6 +881,7 @@ namespace WDE.ModernPatternEditor
                     if (!selection.Active)
                         selection = Selection.Start(pattern.CursorPosition).SetEnd(pattern.CursorPosition);
                     DoAction(new CutOrCopyPatternEventsAction(Editor.MPEPatternsDB.GetMPEPattern(pattern.Pattern), selection, PatternEditor.clipboard, false));
+                    speech.Tell("Copied " + PatternCursorSpeech.SelectionText(pattern, selection));
                 }
             };
 
@@ -823,7 +893,13 @@ namespace WDE.ModernPatternEditor
                     Selection selection = pattern.Selection;
                     if (!selection.Active)
                         selection = Selection.Start(pattern.CursorPosition).SetEnd(pattern.CursorPosition);
+                    if (!PatternEditor.clipboard.ContainsData)
+                    {
+                        speech.Tell("Nothing copied");
+                        return;
+                    }
                     DoAction(new PastePatternEventsAction(Editor.MPEPatternsDB.GetMPEPattern(pattern.Pattern), selection, PatternEditor.clipboard));
+                    speech.Tell($"Pasted at row {PatternCursorSpeech.RowOf(pattern, selection.Bounds.Item1)}");
                 }
             };
 
@@ -848,16 +924,22 @@ namespace WDE.ModernPatternEditor
                         return;
 
                     if (!pattern.Selection.Equals(Selection.ColumnSet(pattern.CursorPosition)))
+                    {
                         pattern.Selection = Selection.ColumnSet(pattern.CursorPosition);
+                        speech.Tell("Selected the track, " + PatternCursorSpeech.SelectionText(pattern, pattern.Selection) + ". Ctrl+A again selects everything.");
+                    }
                     else
+                    {
                         pattern.Selection = Selection.All(pattern);
+                        speech.Tell("Selected everything, " + PatternCursorSpeech.SelectionText(pattern, pattern.Selection));
+                    }
                 }
             };
 
             UnselectCommand = new SimpleCommand
             {
                 CanExecuteDelegate = x => pattern != null && pattern.Selection.Active,
-                ExecuteDelegate = x => pattern.Selection = Selection.Empty(pattern)
+                ExecuteDelegate = x => { pattern.Selection = Selection.Empty(pattern); speech.Tell("Selection cleared"); }
             };
 
             this.InputBindings.Add(new InputBinding(CutCommand, new KeyGesture(Key.X, ModifierKeys.Control)));
@@ -1015,7 +1097,26 @@ namespace WDE.ModernPatternEditor
             }
         }
 
-        private void RollSelection(bool down)
+        private void RollSelection(bool down) => Spoken(down ? "Rolled down" : "Rolled up", () => RollSelectionCore(down), true);
+
+        /// <summary>Screen reader: does a selection operation and says what it did, or that it needs a selection.</summary>
+        void Spoken(string done, Action op, bool needsSelection)
+        {
+            if (pattern == null || pattern.ColumnSets.Count == 0)
+                return;
+            var s = pattern.Selection;
+            if (needsSelection && !s.Active)
+            {
+                speech.Tell("Select some rows first: Shift and the arrow keys");
+                return;
+            }
+            op();
+            if (!s.Active)
+                s = Selection.Start(pattern.CursorPosition).SetEnd(pattern.CursorPosition);
+            speech.Tell($"{done} {PatternCursorSpeech.SelectionText(pattern, s)}");
+        }
+
+        private void RollSelectionCore(bool down)
         {
             Selection s = this.pattern.Selection;
 
@@ -1037,7 +1138,9 @@ namespace WDE.ModernPatternEditor
             DoAction(new MPEUpDownAction(mpePattern, s, delta));
         }
 
-        private void RamdomizeSelection()
+        private void RamdomizeSelection() => Spoken("Randomized", RamdomizeSelectionCore, false);
+
+        private void RamdomizeSelectionCore()
         {
             Selection s = this.pattern.Selection;
 
@@ -1101,7 +1204,10 @@ namespace WDE.ModernPatternEditor
                 return a;
             }
         }
-        private void InterpolateSelection(InterpolationMethod method)
+        private void InterpolateSelection(InterpolationMethod method) =>
+            Spoken(method == InterpolationMethod.Linear ? "Interpolated" : "Interpolated exponentially", () => InterpolateSelectionCore(method), true);
+
+        private void InterpolateSelectionCore(InterpolationMethod method)
         {
             Selection s = this.pattern.Selection;
 
@@ -1446,13 +1552,23 @@ namespace WDE.ModernPatternEditor
         {
             p = p.Constrained;
 
+            if (select)
+            {
+                // Screen reader: one message with the cursor and what is selected.
+                var before = pattern.CursorPosition;
+                using (speech.Suppress())
+                {
+                    pattern.CursorPosition = p;
+                    UpdateCursor();
+                }
+                pattern.Selection = pattern.Selection.SetEnd(p);
+                speech.Selected(pattern, before, p, pattern.Selection);
+                return;
+            }
+
             pattern.CursorPosition = p;
             UpdateCursor();
-
-            if (select)
-                pattern.Selection = pattern.Selection.SetEnd(p);
-            else
-                pattern.Selection = Selection.Start(p);
+            pattern.Selection = Selection.Start(p);
         }
 
         internal void MoveCursorDelta(int dx, int dy, bool select = false)
