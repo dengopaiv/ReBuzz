@@ -37,6 +37,8 @@ namespace ReBuzzTests
             public double ValueStep(EnvelopeValueStep step) => step == EnvelopeValueStep.Coarse ? 0.1 : 0.01;
             public double QuantizeValue(double value) => System.Math.Round(value * 100) / 100;
             public string PointNote(int index) => "";
+            public System.Func<double, int, double?>? Next;
+            public double? NextValue(double value, int direction, EnvelopeValueStep step) => Next?.Invoke(value, direction);
         }
 
         static (FakeSource, EnvelopePointEditor) Make(params (double t, double v, bool frozen)[] points)
@@ -201,6 +203,20 @@ namespace ReBuzzTests
             var (src, ed) = Make((0, 0, true), (4, 1, false));
             Assert.That(ed.Mirror(), Does.Contain("Frozen"));
             Assert.That(src.Points[0].Value, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void NextValue_TakesOverTheSteps()
+        {
+            var (src, ed) = Make((0, 0, false), (4, 1, false));
+            src.Next = (v, dir) => dir > 0 ? (v <= 0 ? 0.001 : v * 2) : 0;
+            ed.ChangeValue(+1, EnvelopeValueStep.Normal);
+            Assert.That(src.Points[0].Value, Is.EqualTo(0.001).Within(1e-12));
+            ed.ChangeValue(+1, EnvelopeValueStep.Normal);
+            Assert.That(src.Points[0].Value, Is.EqualTo(0.002).Within(1e-12));
+            ed.ChangeValue(-1, EnvelopeValueStep.Normal);
+            Assert.That(src.Points[0].Value, Is.EqualTo(0));
+            Assert.That(ed.ChangeValue(-1, EnvelopeValueStep.Normal), Does.StartWith("minimum"));
         }
 
         [Test]

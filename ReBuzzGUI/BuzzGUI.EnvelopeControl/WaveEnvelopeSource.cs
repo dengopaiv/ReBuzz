@@ -81,6 +81,8 @@ namespace BuzzGUI.EnvelopeControl
             double.TryParse(text.Trim().TrimEnd('%').Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out pct)
             && pct >= 0 && pct <= 100;
 
+        public string SmallStepName => "1%";
+        public string LargeStepName => "10%";
         public double SmallTimeStep => MaxValue / 100.0;
         public double LargeTimeStep => MaxValue / 10.0;
 

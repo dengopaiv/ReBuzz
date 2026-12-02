@@ -1,5 +1,6 @@
 ﻿using Buzz.MachineInterface;
 using BuzzGUI.Common;
+using BuzzGUI.Common.Accessibility;
 using BuzzGUI.Common.InterfaceExtensions;
 using BuzzGUI.Interfaces;
 using ModernSequenceEditor.Interfaces;
@@ -16,7 +17,7 @@ using System.Windows.Input;
 namespace WDE.AudioBlock
 {
     [MachineDecl(Name = "WDE AudioBlock", ShortName = "AudioBlock", Author = "WDE", MaxTracks = 1)]
-    public class AudioBlock : IBuzzMachine, INotifyPropertyChanged, IModernSequencerMachineInterface
+    public class AudioBlock : IBuzzMachine, INotifyPropertyChanged, IModernSequencerMachineInterface, IPatternEnvelopeEditor
     {   
         // Some defines used by AudioBlock
         private string AUDIO_BLOCK_VERSION = "1.2.10";
@@ -1454,6 +1455,28 @@ namespace WDE.AudioBlock
             return 1.0f;
         }
 
+        // ------------------------------------------------------------------ keyboard and screen reader envelope editing
+
+        /// <summary>Undo history of the accessible envelope editor (AudioBlockEnvelopeWindow).</summary>
+        internal EditHistory AccessibleHistory { get; } = new EditHistory();
+
+        public bool CanEditEnvelopes(IPattern pattern) => pattern != null && pattern.Machine == host.Machine;
+
+        public void EditEnvelopes(IPattern pattern) => AudioBlockEnvelopeWindow.Open(this, pattern);
+
+        /// <summary>
+        /// After the accessible editor changed envelopes of entry <paramref name="audioBlockIndex"/>: redraws them in
+        /// every canvas (machine window and sequence editor, shown or not, so no canvas keeps boxes for the old
+        /// points), refreshes their menus and marks the song as changed.
+        /// </summary>
+        internal void AccessibleEnvelopesChanged(int audioBlockIndex, bool modified = true)
+        {
+            RaisePropertyReDrawVolume(new EnvelopeLayerVolume { AudioBlockIndex = audioBlockIndex });
+            RaisePropertyReDrawPan(new EnvelopeLayerPan { AudioBlockIndex = audioBlockIndex });
+            if (modified)
+                NotifyBuzzDataChanged();
+        }
+
         public int GetTableIndexFromPatternName(string patternName)
         {
             int ret = -1;
@@ -2524,10 +2547,23 @@ namespace WDE.AudioBlock
             Grid.SetColumn(menuSettings, 0);
             gridControls.Children.Add(menuSettings);
 
-            Button bt = new Button() { Margin = new Thickness(8, 8, 20, 8), Content = new TextBlock() { Text = "Show / Hide Audio View", FontSize = 12 } };
+            Button bt = new Button() { Margin = new Thickness(8, 8, 8, 8), Content = new TextBlock() { Text = "Show / Hide Audio View", FontSize = 12 } };
             bt.Click += Bt_Click;
-            Grid.SetColumn(bt, 1);
-            gridControls.Children.Add(bt);
+            // Keyboard and screen reader editing of the volume and pan envelopes.
+            Button btEnvelopes = new Button() { Margin = new Thickness(0, 8, 20, 8), Content = new TextBlock() { Text = "Edit envelopes...", FontSize = 12 } };
+            System.Windows.Automation.AutomationProperties.SetName(btEnvelopes, "Edit envelopes...");
+            System.Windows.Automation.AutomationProperties.SetHelpText(btEnvelopes, "Opens the volume and pan envelopes of the audio patterns for keyboard editing.");
+            btEnvelopes.Click += (s, e) =>
+            {
+                var info = audioBlockMachine.MachineState.AudioBlockInfoTable;
+                var pattern = machine.Patterns.FirstOrDefault(p => info.Any(i => i.Pattern == p.Name)) ?? machine.Patterns.FirstOrDefault();
+                AudioBlockEnvelopeWindow.Open(audioBlockMachine, pattern);
+            };
+            var spButtons = new StackPanel() { Orientation = Orientation.Horizontal };
+            spButtons.Children.Add(bt);
+            spButtons.Children.Add(btEnvelopes);
+            Grid.SetColumn(spButtons, 1);
+            gridControls.Children.Add(spButtons);
 
             //ContextMenu menuOpt = new ContextMenu();
             MenuItem menuOpt = new MenuItem() { Header = "_Options", Width = 70 };
@@ -2756,6 +2792,22 @@ namespace WDE.AudioBlock
             }
         }
 
+        /// <summary>Keys the controls need for keyboard use; other keys stay swallowed (no MIDI notes from letters).</summary>
+        static bool IsNavigationKey(KeyEventArgs e)
+        {
+            var key = e.Key == Key.System ? e.SystemKey : e.Key;
+            switch (key)
+            {
+                case Key.Tab: case Key.Enter: case Key.Space: case Key.Escape:
+                case Key.Left: case Key.Right: case Key.Up: case Key.Down:
+                case Key.Home: case Key.End: case Key.PageUp: case Key.PageDown:
+                case Key.Apps: case Key.F10: case Key.LeftAlt: case Key.RightAlt: case Key.F4:
+                    return true;
+            }
+            // Alt+letter: menu and label access keys.
+            return e.Key == Key.System && (Keyboard.Modifiers & ModifierKeys.Alt) != 0;
+        }
+
         private void AudioBlockGUI_PreviewKeyDown(object sender, KeyEventArgs e)
         {
             if (e.Key == Key.Z && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
@@ -2765,6 +2817,10 @@ namespace WDE.AudioBlock
             else if (e.Key == Key.Y && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
             {
                 audioBlockMachine.WaveUndo.Redo();
+            }
+            else if (IsNavigationKey(e) || Keyboard.FocusedElement is System.Windows.Controls.Primitives.TextBoxBase)
+            {
+                return;   // Tab, arrows, Enter, Space... move between and use the controls
             }
             e.Handled = true;
         }

@@ -13,6 +13,7 @@ Windows UI Automation notifications, so no screen reader specific add-on is need
 | Pattern editor (F2) | Cursor movement is spoken: column, track, row and value. Typed values are read back. |
 | Sequence editor (F4) | Cursor movement is spoken: track, "bar 3, tick 32", and what is there ("pattern 00, 16 ticks", "00 continues", "break", "empty"). Placed patterns, breaks, cleared and inserted bars are read back. Works in both the vertical and horizontal layout, and in the sequence pane of the pattern view. |
 | Wavetable (F9) | Waves, files, layers and wave envelopes have spoken names ("01 kick", "kick.wav, 43 KB", "Layer 1, root C 4, 0.25 seconds..."). Loading, clearing, copying and pasting are read back. Volume sliders speak dB. See [Wavetable](#wavetable). |
+| Audio Block envelopes | Volume and pan envelopes of the audio in each Audio Block pattern: volume spoken in dB, pan as "left 40%", times as beat and tick or seconds. See [Audio Block envelopes](#audio-block-envelopes). |
 | Envelope editor | Envelope Block automation: assign a parameter to a slot, then add, move and shape points by keys; values spoken as the parameter shows them ("1.2 kHz"), times as "beat 2, tick 3". See [Envelope editor](#envelope-editor-envelope-block). |
 | Waveform editor | Chopping and editing samples by keyboard: positions spoken in your unit, jumps between hits (drum attacks), Enter saves the selection as a new wave, Slice at hits. See [Waveform editor](#waveform-editor-chopping-and-editing-samples). |
 | Labels | Icon buttons get names from their tooltips (Play, Stop, Save...). Every box that has a label on screen ("Pattern:", "Beats:", "Wave:"...) gets that label as its name; tiny symbol buttons (+, C, X) get their tooltip. This runs for every view and for theme files. |
@@ -138,6 +139,30 @@ they can't be moved in time or deleted.
 
 **Frozen points**: Envelope Block loads points frozen (locked) unless "Start unfreezed" is on in its
 settings. A frozen point is spoken as "frozen", and changing it says so and names the keys that unfreeze it.
+
+## Audio Block envelopes
+
+Audio Block plays waves from the wavetable as patterns in the sequence editor; each pattern's audio has a
+**volume** and a **pan** envelope. The keyboard editor opens with Enter on an Audio Block pattern in the
+sequence editor ("Edit Envelopes" in its menu) or the **Edit envelopes...** button in the machine's window.
+The machine's window can now be used with Tab, the arrows, Space and Enter (other keys stay blocked there,
+so letters don't play notes); it is where a pattern gets its wave.
+
+Three panes, **Patterns** ("Audio 00, kick, 2.5 seconds"; "00, no audio"), **Envelopes** ("Volume, off,
+2 points") and **Points**, switched with Ctrl+Tab, as in the [Envelope Block editor](#envelope-editor-envelope-block),
+with the same point keys and the same frozen points (Ctrl+Shift+Space unfreezes all). Differences:
+
+- Volume is spoken in dB, "silent" at the bottom. Up/Down change it by 1 dB, Shift+Up/Down by 0.1 dB,
+  Page Up/Down by 6 dB; below -60 dB is silence. Enter types dB ("-6", or "silent").
+- Pan is spoken "left 40%", "centre", "right 100%"; Up goes right. Enter types -100 (left) to 100 (right).
+- Times are beat and tick, or seconds: **Speak times in seconds** in the Pattern menu switches (it is
+  remembered). In seconds, Shift+Left/Right move 10 ms and Ctrl+Shift+Left/Right 100 ms. Ctrl+I always
+  says both.
+- An envelope is off until turned on: **Ctrl+E** in the envelope list (Enabled in the Envelope menu).
+
+Envelope menu: Edit points, Enabled (Ctrl+E), Curves, Shown in the machine window and sequence editor,
+Volume up to +6 dB, Reset points, Unfreeze / Freeze all points, Undo, Redo, Speak envelope details (Ctrl+I).
+Ctrl+Z / Ctrl+Y undo and redo every change made in the window.
 
 ## Wavetable
 
@@ -310,11 +335,12 @@ Code:
 - `ReBuzzGUI/BuzzGUI.Common/Accessibility/ViewCommand.cs`: the command table behind menus, context menus and keys.
 - `ReBuzzGUI/BuzzGUI.Common/Accessibility/EnvelopePointEditor.cs` (keys and speech for any envelope, with undo; unit tests in `ReBuzzTests/EnvelopePointEditorTests.cs`), `EnvelopeEditorElement.cs` (the focusable, drawn editor), `PatternEnvelopeEditing.cs` (lets a machine take over Enter in the sequence editors), `ChooserWindow.cs` (searchable list dialog), `TextPrompt.cs`.
 - `Machines/EnvelopeBlock/Accessibility/`: the Envelope Block window and the adapter between its slots and the shared editor.
+- `Machines/AudioBlock/Accessibility/`: the Audio Block envelope window and its adapter; `BeatTickTime.cs` in BuzzGUI.Common is the shared "beat 2, tick 3" time.
 - `ReBuzzGUI/BuzzGUI.EnvelopeControl/WaveEnvelopeSource.cs`: the wave envelope seen by the shared editor; `EnvelopeControl` puts the editor on top of the drawn envelope.
 
 ## Not yet accessible
 
-- Audio Block's volume and pan envelopes (Envelope Block's and the wave envelopes are accessible).
+- The rows of Audio Block's machine window (pattern, wave, offset and gain boxes have no spoken names yet).
 - The ADSR button in the wave parameters (it does nothing in ReBuzz yet).
 - The graphical parameter window and most plugin GUIs.
 - The dialogs some waveform edits open (gain, pitch, tempo, rate, noise suppression) are ReBuzz's own and not yet checked with a screen reader.

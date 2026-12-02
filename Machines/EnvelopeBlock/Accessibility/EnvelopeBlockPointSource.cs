@@ -82,48 +82,18 @@ namespace EnvelopeBlock
 
         // ------------------------------------------------------------------ time
 
-        static double TicksPerSecond => Global.Buzz.BPM / 60.0 * Global.Buzz.TPB;
-        static int TicksPerBeat => Math.Max(1, Global.Buzz.TPB);
-        public double SmallTimeStep => 1.0 / TicksPerSecond;
-        public double LargeTimeStep => TicksPerBeat / TicksPerSecond;
+        public double SmallTimeStep => BeatTickTime.Tick;
+        public double LargeTimeStep => BeatTickTime.Beat;
 
-        static string Num(double x) => EnvelopePointEditor.Number(x, 1);
+        public string DescribeTime(double time) => BeatTickTime.Describe(time);
 
-        public string DescribeTime(double time)
-        {
-            double ticks = time * TicksPerSecond;
-            double rounded = Math.Round(ticks);
-            if (Math.Abs(ticks - rounded) < 0.05) ticks = rounded;
-            int beat = (int)Math.Floor(ticks / TicksPerBeat + 1e-9);
-            double tick = ticks - beat * TicksPerBeat;
-            return $"beat {beat + 1}, tick {Num(tick)}";
-        }
+        public string DescribeTimeExact(double time) => $"{BeatTickTime.DescribeExact(time)}, {EnvelopePointEditor.Number(time, 3)} seconds";
 
-        public string DescribeTimeExact(double time) =>
-            $"{DescribeTime(time)}, tick {Num(time * TicksPerSecond)} from the start, {EnvelopePointEditor.Number(time, 3)} seconds";
+        public string TimeEditLabel => BeatTickTime.EditLabel;
 
-        public string TimeEditLabel => "_Time, in ticks from the pattern start, or beat:tick:";
+        public string FormatTimeForEdit(double time) => BeatTickTime.FormatForEdit(time);
 
-        public string FormatTimeForEdit(double time) => EnvelopePointEditor.Number(time * TicksPerSecond, 2);
-
-        public bool TryParseTime(string text, out double time)
-        {
-            time = 0;
-            text = text.Trim();
-            var parts = text.Split(':');
-            double ticks;
-            if (parts.Length == 2)
-            {
-                if (!double.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out double beat) ||
-                    !double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out double tick) || beat < 1 || tick < 0)
-                    return false;
-                ticks = (beat - 1) * TicksPerBeat + tick;
-            }
-            else if (!double.TryParse(text.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out ticks))
-                return false;
-            time = ticks / TicksPerSecond;
-            return true;
-        }
+        public bool TryParseTime(string text, out double time) => BeatTickTime.TryParse(text, out time);
 
         // ------------------------------------------------------------------ value
 

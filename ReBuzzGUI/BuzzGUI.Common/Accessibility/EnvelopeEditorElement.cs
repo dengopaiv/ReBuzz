@@ -52,16 +52,12 @@ namespace BuzzGUI.Common.Accessibility
         public event Action? Edited;
 
         DateTime quietUntil = DateTime.MinValue;
-        readonly string smallStepName, largeStepName;
         readonly bool freezing;
 
         /// <param name="freezing">The envelope has frozen (locked) points: Ctrl+Space freezes, Ctrl+Shift+Space unfreezes all.</param>
         /// <param name="markerName">The envelope has one marked point, e.g. "sustain": Ctrl+Space sets or clears it (when there is no freezing).</param>
-        public EnvelopeEditorElement(EditHistory history, string smallStepName = "tick", string largeStepName = "beat",
-            bool freezing = true, string? markerName = null)
+        public EnvelopeEditorElement(EditHistory history, bool freezing = true, string? markerName = null)
         {
-            this.smallStepName = smallStepName;
-            this.largeStepName = largeStepName;
             this.freezing = freezing;
             Editor = new EnvelopePointEditor(history) { MarkerName = markerName, HasFreezing = freezing };
             Focusable = true;
@@ -159,10 +155,10 @@ namespace BuzzGUI.Common.Accessibility
                     new ViewCommand { Header = "_Maximum", Gesture = "Ctrl+Up", Key = Key.Up, Modifiers = ModifierKeys.Control, Execute = () => Say(Editor.SetValueToLimit(true), true), CanExecute = Can },
                     new ViewCommand { Header = "Mi_nimum", Gesture = "Ctrl+Down", Key = Key.Down, Modifiers = ModifierKeys.Control, Execute = () => Say(Editor.SetValueToLimit(false), true), CanExecute = Can }),
                 ViewCommand.Submenu("_Time",
-                    new ViewCommand { Header = "_Later by a " + smallStepName, Gesture = "Shift+Right", Key = Key.Right, Modifiers = ModifierKeys.Shift, Execute = () => Say(Editor.MoveTime(+1, false), true), CanExecute = Can },
-                    new ViewCommand { Header = "_Earlier by a " + smallStepName, Gesture = "Shift+Left", Key = Key.Left, Modifiers = ModifierKeys.Shift, Execute = () => Say(Editor.MoveTime(-1, false), true), CanExecute = Can },
-                    new ViewCommand { Header = "Later by a " + largeStepName, Gesture = "Ctrl+Shift+Right", Key = Key.Right, Modifiers = ModifierKeys.Control | ModifierKeys.Shift, Execute = () => Say(Editor.MoveTime(+1, true), true), CanExecute = Can },
-                    new ViewCommand { Header = "Earlier by a " + largeStepName, Gesture = "Ctrl+Shift+Left", Key = Key.Left, Modifiers = ModifierKeys.Control | ModifierKeys.Shift, Execute = () => Say(Editor.MoveTime(-1, true), true), CanExecute = Can }),
+                    new ViewCommand { DynamicHeader = () => "_Later by " + SmallStep, Gesture = "Shift+Right", Key = Key.Right, Modifiers = ModifierKeys.Shift, Execute = () => Say(Editor.MoveTime(+1, false), true), CanExecute = Can },
+                    new ViewCommand { DynamicHeader = () => "_Earlier by " + SmallStep, Gesture = "Shift+Left", Key = Key.Left, Modifiers = ModifierKeys.Shift, Execute = () => Say(Editor.MoveTime(-1, false), true), CanExecute = Can },
+                    new ViewCommand { DynamicHeader = () => "Later by " + LargeStep, Gesture = "Ctrl+Shift+Right", Key = Key.Right, Modifiers = ModifierKeys.Control | ModifierKeys.Shift, Execute = () => Say(Editor.MoveTime(+1, true), true), CanExecute = Can },
+                    new ViewCommand { DynamicHeader = () => "Earlier by " + LargeStep, Gesture = "Ctrl+Shift+Left", Key = Key.Left, Modifiers = ModifierKeys.Control | ModifierKeys.Shift, Execute = () => Say(Editor.MoveTime(-1, true), true), CanExecute = Can }),
                 new ViewCommand { Header = "_Edit time and value...", Gesture = "Enter", Key = Key.Enter, Execute = EditExact, CanExecute = Can },
                 ViewCommand.Separator,
                 new ViewCommand { Header = "_Add point", Gesture = "Shift+Enter", Key = Key.Enter, Modifiers = ModifierKeys.Shift, Execute = () => Say(Editor.AddPoint(), true), CanExecute = Can },
@@ -188,6 +184,9 @@ namespace BuzzGUI.Common.Accessibility
                 new ViewCommand { Header = "_Speak point details", Gesture = "Ctrl+I", Key = Key.I, Modifiers = ModifierKeys.Control, Execute = () => Say(Editor.Status(), false) },
             }).ToList();
         }
+
+        string SmallStep => Source?.SmallStepName ?? "a tick";
+        string LargeStep => Source?.LargeStepName ?? "a beat";
 
         static string Capitalize(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s.Substring(1);
 

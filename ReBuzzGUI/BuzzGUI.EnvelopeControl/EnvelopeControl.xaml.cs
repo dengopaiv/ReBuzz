@@ -133,7 +133,7 @@ namespace BuzzGUI.EnvelopeControl
             InitializeComponent();
             DataContext = this;
 
-            KeyboardEditor = new EnvelopeEditorElement(new EditHistory(), "percent", "tenth", freezing: false, markerName: "sustain")
+            KeyboardEditor = new EnvelopeEditorElement(new EditHistory(), freezing: false, markerName: "sustain")
             {
                 DrawsEnvelope = false,
                 IsHitTestVisible = false,   // the mouse works on the handles below

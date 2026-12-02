@@ -67,6 +67,16 @@ namespace BuzzGUI.Common.Accessibility
 
         /// <summary>Extra words for a point, e.g. "sustain". Empty for none.</summary>
         string PointNote(int index);
+
+        /// <summary>The time steps as menus say them: "Later by a tick", "Later by 10 milliseconds".</summary>
+        string SmallStepName => "a tick";
+        string LargeStepName => "a beat";
+
+        /// <summary>
+        /// The value one step up or down from <paramref name="value"/>, for sources whose steps aren't even
+        /// (decibels); null: even steps of <see cref="ValueStep"/>.
+        /// </summary>
+        double? NextValue(double value, int direction, EnvelopeValueStep step) => null;
     }
 
     /// <summary>
@@ -255,7 +265,9 @@ namespace BuzzGUI.Common.Accessibility
             // of a dB would otherwise say the same thing many times), so every key press is heard.
             string oldText = source!.DescribeValue(p.Value);
             double v = p.Value;
-            for (int n = 0; n < 200; n++)
+            if (source.NextValue(v, direction, step) is double custom)
+                v = Math.Max(0, Math.Min(1, custom));
+            else for (int n = 0; n < 200; n++)
             {
                 double next = source.QuantizeValue(Math.Max(0, Math.Min(1, v + direction * source.ValueStep(step))));
                 if (next == v) break;

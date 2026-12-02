@@ -105,6 +105,8 @@ namespace WDE.AudioBlock
 
                 if (audioBlockIndex != evbSender.audioBlockIndex)
                     return;
+                // The 0 dB / +6 dB mode may have been changed elsewhere (the keyboard envelope editor).
+                VolumeEnvelopeMode = (VolumeEnvelopeModes)audioBlock.MachineState.AudioBlockInfoTable[audioBlockIndex].VolumeEnvelopeMode;
                 Draw();
                 envelopesCanvas.UpdateMenus();
             }

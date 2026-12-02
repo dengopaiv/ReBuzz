@@ -13,6 +13,7 @@ namespace BuzzGUI.Common.Accessibility
     public sealed class ViewCommand
     {
         public string Header { get; init; } = "";          // menu text, with _ access key
+        public Func<string>? DynamicHeader { get; init; }    // non-null: menu text worked out each time the menu opens
         public string Gesture { get; init; } = "";         // shown in menus, e.g. "Ctrl+Shift+N"
         public Key Key { get; init; } = Key.None;
         public ModifierKeys Modifiers { get; init; } = ModifierKeys.None;
@@ -76,7 +77,7 @@ namespace BuzzGUI.Common.Accessibility
                 if (c.IsHiddenFromMenu)
                     continue;
 
-                var item = new MenuItem { Header = c.Header };
+                var item = new MenuItem { Header = c.DynamicHeader?.Invoke() ?? c.Header };
 
                 if (c.Children != null)
                 {

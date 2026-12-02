@@ -44,5 +44,8 @@ namespace WDE.AudioBlock
 
         [BuzzSetting(false, Description = "Invert scroll wheel zoom.")]
         public bool InvMouseWheelZoom { get; set; }
+
+        [BuzzSetting(false, Description = "Envelope editor (keyboard): speak times in seconds instead of beat and tick.")]
+        public bool EnvelopeTimeInSeconds { get; set; }
     }
 }
