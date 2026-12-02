@@ -41,11 +41,8 @@ namespace ReBuzz.Core
 
         public void Update(IEnumerable<Tuple<int, int>> points, int sustainpoint)
         {
-            this.points.Clear();
-            foreach( var p in points )
-            {
-                this.points.Add(p);
-            }
+            // A new list, so the audio thread never reads a half-filled one.
+            this.points = new List<Tuple<int, int>>(points);
 
             SustainPoint = sustainpoint;
         }

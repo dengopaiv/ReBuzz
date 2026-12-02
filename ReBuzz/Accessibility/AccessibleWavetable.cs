@@ -1,5 +1,6 @@
 using BuzzGUI.Common;
 using BuzzGUI.Common.Accessibility;
+using BuzzGUI.EnvelopeControl;
 using BuzzGUI.FileBrowser;
 using BuzzGUI.Interfaces;
 using BuzzGUI.WaveformControl;
@@ -26,7 +27,8 @@ namespace ReBuzz.Accessibility
     /// finds its parts after loading and fixes them up, whatever the theme:
     ///   - names for the lists, the "&lt;&lt;" / "&gt;&gt;" buttons and the unlabelled sliders and combo boxes,
     ///     volume sliders that speak decibels, layer buttons that do nothing disabled;
-    ///   - panes: Waves, Files, Layers, Editor (BuzzGUI.WaveformControl.WaveformEditorAccessibility), Parameters. Ctrl+Tab / Ctrl+Shift+Tab move between them, Escape returns to Waves;
+    ///   - panes: Waves, Files, Layers, Editor (BuzzGUI.WaveformControl.WaveformEditorAccessibility), Parameters, Envelope
+    ///     (the keyboard editor of BuzzGUI.EnvelopeControl, inside the Parameters tab). Ctrl+Tab / Ctrl+Shift+Tab move between them, Escape returns to Waves;
     ///   - keys in the wave list: Space plays, Shift+Space stops, Delete clears, Ctrl+C / Ctrl+V copy and paste, Enter goes to the files;
     ///   - keys in the file list (BuzzGUI.FileBrowser / WavetableVM): Enter loads the file into the selected wave or opens a folder,
     ///     Left goes up, Space plays the file;
@@ -35,7 +37,7 @@ namespace ReBuzz.Accessibility
     /// </summary>
     internal sealed class AccessibleWavetable
     {
-        enum Pane { Waves, Files, Layers, Editor, Parameters }
+        enum Pane { Waves, Files, Layers, Editor, Parameters, Envelope }
 
         readonly UserControl view;
         readonly WavetableVM vm;
@@ -47,6 +49,8 @@ namespace ReBuzz.Accessibility
         TabItem parametersTab;
         TabItem editorTab;
         WaveformControl waveformControl;
+        EnvelopeControl envelopeControl;
+        CheckBox envelopeEnabledBox;
         Panel slotButtons;
         Panel layerButtons;
         Control firstParameter;
@@ -122,6 +126,21 @@ namespace ReBuzz.Accessibility
             // The waveform editor's own commands for the Wave menu.
             editorCommands = new LazyEditorCommands(() => waveformControl?.Editor?.Commands);
 
+            // The wave envelope (Parameters tab): keyboard editor, named after the wave and the envelope.
+            envelopeControl = LogicalDescendants(view).OfType<EnvelopeControl>().FirstOrDefault();
+            if (envelopeControl != null)
+            {
+                envelopeControl.KeyboardEditor.LeaveRequested += () => FocusPane(Pane.Waves, false);
+                envelopeControl.EnvelopeTitle = () =>
+                {
+                    var slot = SelectedSlot;
+                    string name = slot?.SelectedEnvelope?.Name;
+                    bool off = envelopeControl.Envelope?.IsEnabled == false;
+                    return $"Wave {slot?.NumberString}, {(string.IsNullOrEmpty(name) ? "" : name + " ")}envelope{(off ? ", off" : "")}";
+                };
+            }
+            var envelopeCommands = new LazyEditorCommands(() => envelopeControl?.KeyboardEditor.Commands);
+
             var paneCommands = new[]
             {
                 new ViewCommand { Header = "Go to _waves", Gesture = "Escape", Execute = () => FocusPane(Pane.Waves, true) },
@@ -129,6 +148,7 @@ namespace ReBuzz.Accessibility
                 new ViewCommand { Header = "Go to la_yers", Execute = () => FocusPane(Pane.Layers, true) },
                 new ViewCommand { Header = "Go to waveform _editor", Execute = () => FocusPane(Pane.Editor, true) },
                 new ViewCommand { Header = "Go to wave pa_rameters", Execute = () => FocusPane(Pane.Parameters, true) },
+                new ViewCommand { Header = "Go to wave en_velope", Execute = () => FocusPane(Pane.Envelope, true) },
                 new ViewCommand { Header = "Ne_xt pane", Gesture = "Ctrl+Tab", Execute = () => CyclePane(+1) },
                 new ViewCommand { Header = "Pre_vious pane", Gesture = "Ctrl+Shift+Tab", Execute = () => CyclePane(-1) },
             };
@@ -140,7 +160,8 @@ namespace ReBuzz.Accessibility
                 describeCommand, ViewCommand.Separator,
                 playFileCommand, upCommand, pathCommand, searchCommand, ViewCommand.Separator,
             }.Concat(paneCommands)
-             .Concat(new[] { ViewCommand.Separator, new ViewCommand { Header = "Wave_form editor", Children = editorCommands } })
+             .Concat(new[] { ViewCommand.Separator, new ViewCommand { Header = "Wave_form editor", Children = editorCommands },
+                             new ViewCommand { Header = "Wave envelope", Children = envelopeCommands } })
              .ToList();
 
             waveListCommands = new List<ViewCommand>
@@ -397,7 +418,27 @@ namespace ReBuzz.Accessibility
             {
                 var path = BindingPath(check, ToggleButton.IsCheckedProperty);
                 if (path.EndsWith("Envelope.IsEnabled", StringComparison.Ordinal))
+                {
                     AutomationProperties.SetName(check, "Envelope enabled");
+                    AutomationProperties.SetHelpText(check, "Space turns the envelope on or off. Enter edits it when it is on.");
+                    if (envelopeEnabledBox == null)
+                    {
+                        envelopeEnabledBox = check;
+                        // The envelope can only be edited while it is on (the theme disables it otherwise): Enter goes there.
+                        check.PreviewKeyDown += (s, e) =>
+                        {
+                            if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.None)
+                            {
+                                FocusPane(Pane.Envelope, true);
+                                e.Handled = true;
+                            }
+                        };
+                        check.Checked += (s, e) =>
+                        {
+                            if (check.IsKeyboardFocused) ScreenReader.Announce("Envelope on. Enter edits it.");
+                        };
+                    }
+                }
                 else if (path.EndsWith("StickyFocus", StringComparison.Ordinal))
                     AutomationProperties.SetHelpText(check, "When on, the selected wave stays selected after loading. When off, the next empty wave is selected.");
                 else if (path.EndsWith("MetadataChecked", StringComparison.Ordinal))
@@ -452,6 +493,22 @@ namespace ReBuzz.Accessibility
 
         // ------------------------------------------------------------------ panes
 
+        /// <summary>
+        /// Undo / redo of the wave envelope while its keyboard editor has the focus (it keeps its own history).
+        /// False: not there, the wavetable's undo applies.
+        /// </summary>
+        public bool TryEnvelopeUndoRedo(bool redo)
+        {
+            var editor = envelopeControl?.KeyboardEditor;
+            if (editor == null || !editor.IsKeyboardFocused)
+                return false;
+            var command = editor.Commands.FirstOrDefault(c => c.Gesture == (redo ? "Ctrl+Y" : "Ctrl+Z"));
+            if (command == null)
+                return false;
+            command.Execute();
+            return true;
+        }
+
         /// <summary>Focus the wave list (when the view is shown).</summary>
         public void FocusWavesLater()
         {
@@ -472,13 +529,15 @@ namespace ReBuzz.Accessibility
             if (Within(fileBrowser)) return Pane.Files;
             if (Within(layerGrid) || Within(layerButtons)) return Pane.Layers;
             if (Within(waveformControl) || focused == editorTab) return Pane.Editor;
+            if (Within(envelopeControl)) return Pane.Envelope;
+            if (focused != null && focused == envelopeEnabledBox && envelopeControl?.Envelope?.IsEnabled != true) return Pane.Envelope;
             if (Within(tabs)) return Pane.Parameters;
             return Pane.Waves;
         }
 
         public void CyclePane(int direction)
         {
-            var order = new[] { Pane.Waves, Pane.Files, Pane.Layers, Pane.Editor, Pane.Parameters };
+            var order = new[] { Pane.Waves, Pane.Files, Pane.Layers, Pane.Editor, Pane.Parameters, Pane.Envelope };
             int i = Array.IndexOf(order, CurrentPane());
             for (int step = 1; step <= order.Length; step++)
             {
@@ -536,6 +595,38 @@ namespace ReBuzz.Accessibility
                         if (firstParameter != null && firstParameter.IsVisible && firstParameter.Focus())
                             return;
                         parametersTab.Focus();
+                    }), DispatcherPriority.Loaded);
+                    return true;
+
+                case Pane.Envelope:
+                    if (tabs == null || !tabs.IsEnabled || parametersTab == null || envelopeControl == null)
+                    {
+                        if (explain) ScreenReader.Announce($"No envelope. Wave {SelectedSlot?.NumberString} is empty.");
+                        return false;
+                    }
+                    if (envelopeControl.Envelope == null)
+                    {
+                        if (explain) ScreenReader.Announce(SelectedSlot?.SelectedWavePlayerMachine?.Machine == null
+                            ? "No envelope. Choose the machine that plays the wave in the wave parameters first."
+                            : "No envelope: the machine that plays the wave has no wave envelopes.");
+                        return false;
+                    }
+                    tabs.SelectedItem = parametersTab;
+                    if (!envelopeControl.Envelope.IsEnabled)
+                    {
+                        // A switched-off envelope can't be edited: go to its "Envelope enabled" box instead.
+                        if (envelopeEnabledBox == null) return false;
+                        view.Dispatcher.BeginInvoke(new Action(() =>
+                        {
+                            envelopeEnabledBox.Focus();
+                            ScreenReader.Announce($"{envelopeControl.EnvelopeTitle?.Invoke() ?? "Envelope"}. Space turns it on, then Enter edits it.");
+                        }), DispatcherPriority.Loaded);
+                        return true;
+                    }
+                    view.Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        envelopeControl.KeyboardEditor.Focus();
+                        Keyboard.Focus(envelopeControl.KeyboardEditor);
                     }), DispatcherPriority.Loaded);
                     return true;
             }

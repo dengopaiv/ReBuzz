@@ -600,6 +600,9 @@ namespace ReBuzz
                                 else
                                     accessibleWavetable?.PasteIntoSelectedWave();
                             }
+                            else if (cmd == BuzzCommand.Undo && accessibleWavetable?.TryEnvelopeUndoRedo(false) == true)
+                            {
+                            }
                             else if (cmd == BuzzCommand.Undo)
                             {
                                 bool can = WavetableVM.UndoCommand.CanExecute(null);
@@ -609,6 +612,9 @@ namespace ReBuzz
                                     else WavetableVM.UndoCommand.Execute(null);
                                 }
                                 ScreenReader.Announce(can ? "Undo. " + accessibleWavetable?.DescribeSelectedWave() : "Nothing to undo");
+                            }
+                            else if (cmd == BuzzCommand.Redo && accessibleWavetable?.TryEnvelopeUndoRedo(true) == true)
+                            {
                             }
                             else if (cmd == BuzzCommand.Redo)
                             {

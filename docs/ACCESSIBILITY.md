@@ -12,7 +12,7 @@ Windows UI Automation notifications, so no screen reader specific add-on is need
 | Machine parameters | One slider per global and track parameter. Sliders speak the machine's own value text (e.g. "0.13 s"), not raw numbers. |
 | Pattern editor (F2) | Cursor movement is spoken: column, track, row and value. Typed values are read back. |
 | Sequence editor (F4) | Cursor movement is spoken: track, "bar 3, tick 32", and what is there ("pattern 00, 16 ticks", "00 continues", "break", "empty"). Placed patterns, breaks, cleared and inserted bars are read back. Works in both the vertical and horizontal layout, and in the sequence pane of the pattern view. |
-| Wavetable (F9) | Waves, files and layers have spoken names ("01 kick", "kick.wav, 43 KB", "Layer 1, root C 4, 0.25 seconds..."). Loading, clearing, copying and pasting are read back. Volume sliders speak dB. See [Wavetable](#wavetable). |
+| Wavetable (F9) | Waves, files, layers and wave envelopes have spoken names ("01 kick", "kick.wav, 43 KB", "Layer 1, root C 4, 0.25 seconds..."). Loading, clearing, copying and pasting are read back. Volume sliders speak dB. See [Wavetable](#wavetable). |
 | Envelope editor | Envelope Block automation: assign a parameter to a slot, then add, move and shape points by keys; values spoken as the parameter shows them ("1.2 kHz"), times as "beat 2, tick 3". See [Envelope editor](#envelope-editor-envelope-block). |
 | Waveform editor | Chopping and editing samples by keyboard: positions spoken in your unit, jumps between hits (drum attacks), Enter saves the selection as a new wave, Slice at hits. See [Waveform editor](#waveform-editor-chopping-and-editing-samples). |
 | Labels | Icon buttons get names from their tooltips (Play, Stop, Save...). Every box that has a label on screen ("Pattern:", "Beats:", "Wave:"...) gets that label as its name; tiny symbol buttons (+, C, X) get their tooltip. This runs for every view and for theme files. |
@@ -141,8 +141,9 @@ settings. A frozen point is spoken as "frozen", and changing it says so and name
 
 ## Wavetable
 
-F9 opens it with the keyboard in the wave list. Five panes: **Waves**, **Files**, **Layers**,
-**Editor** (the waveform editor, see below) and **Parameters** (volume, loop mode, player machine).
+F9 opens it with the keyboard in the wave list. Six panes: **Waves**, **Files**, **Layers**,
+**Editor** (the waveform editor, see below), **Parameters** (volume, loop mode, player machine) and
+**Envelope** (see [Wave envelope](#wave-envelope)).
 Wave numbers are hex, as in the pattern editor.
 
 | Key | Action |
@@ -173,6 +174,30 @@ In the file list:
 | Left | Up a folder; lands on the folder you came from |
 | Ctrl+L, Alt+D | Type a folder path, Enter to go there (as in Explorer) |
 | Ctrl+F | Search below this folder |
+
+### Wave envelope
+
+The machine that plays a wave (Matilde Tracker, for example) can shape it with envelopes (volume, and
+others depending on the machine). Choose that machine in **Player machine** and the envelope in **Envelope**
+in the wave parameters. Then **Ctrl+Tab** to the Envelope pane (or "Go to wave envelope" in the Wave menu):
+
+- An envelope that is off lands on **Envelope enabled** ("Wave 01, Volume envelope, off"): Space turns it
+  on, Enter goes into the envelope.
+- Positions and values are percentages: the machine decides how long the envelope lasts.
+  "point 2 of 3, position 60%, value 50%, sustain".
+
+The keys are the same as in the [envelope editor](#envelope-editor-envelope-block) points, with these differences:
+
+| Key | Action |
+|---|---|
+| Shift+Left / Shift+Right | Move the point by 1% |
+| Ctrl+Shift+Left / Right | Move the point to the next 10% |
+| Enter | Type the position and value in percent |
+| Ctrl+Space | Make this point the sustain point (the envelope holds there while the note is held), or no sustain point |
+| Ctrl+Z / Ctrl+Y | Undo / redo envelope edits (the wave's own undo is not affected) |
+| Escape | Back to the wave list |
+
+Its menu (Applications key, and "Wave envelope" in the Wave menu) also has **Invert**, **Mirror** and **Reset**.
 
 Entering a folder says its name and how many items it has. The file list opens in the folder used
 last time. Only folders and supported sound files are listed; hidden folders are not.
@@ -285,10 +310,12 @@ Code:
 - `ReBuzzGUI/BuzzGUI.Common/Accessibility/ViewCommand.cs`: the command table behind menus, context menus and keys.
 - `ReBuzzGUI/BuzzGUI.Common/Accessibility/EnvelopePointEditor.cs` (keys and speech for any envelope, with undo; unit tests in `ReBuzzTests/EnvelopePointEditorTests.cs`), `EnvelopeEditorElement.cs` (the focusable, drawn editor), `PatternEnvelopeEditing.cs` (lets a machine take over Enter in the sequence editors), `ChooserWindow.cs` (searchable list dialog), `TextPrompt.cs`.
 - `Machines/EnvelopeBlock/Accessibility/`: the Envelope Block window and the adapter between its slots and the shared editor.
+- `ReBuzzGUI/BuzzGUI.EnvelopeControl/WaveEnvelopeSource.cs`: the wave envelope seen by the shared editor; `EnvelopeControl` puts the editor on top of the drawn envelope.
 
 ## Not yet accessible
 
-- The wave envelope in the wavetable and Audio Block's volume and pan envelopes (Envelope Block's are accessible).
+- Audio Block's volume and pan envelopes (Envelope Block's and the wave envelopes are accessible).
+- The ADSR button in the wave parameters (it does nothing in ReBuzz yet).
 - The graphical parameter window and most plugin GUIs.
 - The dialogs some waveform edits open (gain, pitch, tempo, rate, noise suppression) are ReBuzz's own and not yet checked with a screen reader.
 - Copy/paste of machines in the machine list.

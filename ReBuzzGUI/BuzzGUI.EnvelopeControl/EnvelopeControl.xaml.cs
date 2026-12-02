@@ -1,9 +1,11 @@
 ﻿using BuzzGUI.Common;
+using BuzzGUI.Common.Accessibility;
 using BuzzGUI.Interfaces;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Shapes;
@@ -63,8 +65,36 @@ namespace BuzzGUI.EnvelopeControl
 
         }
 
+        /// <summary>
+        /// Keyboard and screen reader editing of the envelope (on top of the drawn one): Left/Right between points,
+        /// Up/Down value, Shift+Left/Right position, Shift+Enter adds, Delete deletes, Ctrl+Space sets the sustain
+        /// point; Invert, Mirror and Reset in its menu (Applications key).
+        /// </summary>
+        public EnvelopeEditorElement KeyboardEditor { get; }
+
+        /// <summary>Spoken name of the envelope ("Wave 01, Volume envelope"); set by the wavetable view.</summary>
+        public Func<string>? EnvelopeTitle { get; set; }
+
+        void UpdateKeyboardSource()
+        {
+            if (KeyboardEditor == null) return;
+            if (Envelope == null)
+            {
+                KeyboardEditor.Source = null;
+                KeyboardEditor.Editor.History.Clear();
+            }
+            else if ((KeyboardEditor.Source as WaveEnvelopeSource)?.Envelope != Envelope)
+            {
+                KeyboardEditor.Editor.History.Clear();
+                KeyboardEditor.Source = new WaveEnvelopeSource(Envelope, () => EnvelopeTitle?.Invoke() ?? "Wave envelope");
+            }
+            else
+                KeyboardEditor.Refresh();
+        }
+
         void ModelChanged()
         {
+            UpdateKeyboardSource();
             if (Envelope != null)
             {
                 var ep = Envelope.Points;
@@ -102,6 +132,28 @@ namespace BuzzGUI.EnvelopeControl
         {
             InitializeComponent();
             DataContext = this;
+
+            KeyboardEditor = new EnvelopeEditorElement(new EditHistory(), "percent", "tenth", freezing: false, markerName: "sustain")
+            {
+                DrawsEnvelope = false,
+                IsHitTestVisible = false,   // the mouse works on the handles below
+                MinWidth = 0,
+                MinHeight = 0,
+            };
+            AutomationProperties.SetName(KeyboardEditor, "Wave envelope");
+            AutomationProperties.SetHelpText(KeyboardEditor,
+                "Left and Right go between points, Up and Down change the value, Shift+Left and Right move the point, " +
+                "Shift+Enter adds a point, Delete deletes it, Ctrl+Space sets the sustain point, Enter types exact values. Applications key for all commands.");
+            KeyboardEditor.PointLocator = p =>
+            {
+                var d = LPToDP(new Point(p.Time, p.Value * MaxValue));
+                return new Point(d.X + HandleSize / 2.0, d.Y + HandleSize / 2.0);
+            };
+            KeyboardEditor.AddCommands(
+                new ViewCommand { Header = "In_vert", Execute = () => ScreenReader.Announce(KeyboardEditor.Editor.Invert()), CanExecute = () => KeyboardEditor.Editor.IsAvailable },
+                new ViewCommand { Header = "_Mirror", Execute = () => ScreenReader.Announce(KeyboardEditor.Editor.Mirror()), CanExecute = () => KeyboardEditor.Editor.IsAvailable },
+                new ViewCommand { Header = "Rese_t", Execute = () => ScreenReader.Announce(KeyboardEditor.Editor.Replace("reset", WaveEnvelopeSource.DefaultPoints(), "Reset.")), CanExecute = () => KeyboardEditor.Editor.IsAvailable });
+            grid.Children.Add(KeyboardEditor);
 
             grid.SizeChanged += (sender, e) =>
             {

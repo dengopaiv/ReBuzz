@@ -162,5 +162,57 @@ namespace ReBuzzTests
             ed.Last();
             Assert.That(ed.Next(), Does.StartWith("last point."));
         }
+
+        [Test]
+        public void Marker_MovesToTheCurrentPoint_AndClears()
+        {
+            var (src, ed) = Make((0, 0, false), (2, 0.5, false), (4, 1, false));
+            ed.MarkerName = "sustain";
+            ed.Next();
+            Assert.That(ed.ToggleMarker(), Is.EqualTo("Point 2 is the sustain point"));
+            Assert.That(src.Points.Select(p => p.Marker), Is.EqualTo(new[] { false, true, false }));
+            Assert.That(ed.DescribeCurrent(), Does.Contain("sustain"));
+            ed.Next();
+            ed.ToggleMarker();
+            Assert.That(src.Points.Select(p => p.Marker), Is.EqualTo(new[] { false, false, true }));
+            Assert.That(ed.ToggleMarker(), Is.EqualTo("No sustain point"));
+            Assert.That(src.Points.Any(p => p.Marker), Is.False);
+            ed.Undo();
+            Assert.That(src.Points[2].Marker, Is.True);
+        }
+
+        [Test]
+        public void Invert_And_Mirror()
+        {
+            var (src, ed) = Make((0, 0.2, false), (1, 0.9, false), (4, 1, false));
+            ed.Invert();
+            Assert.That(src.Points.Select(p => p.Value), Is.EqualTo(new[] { 0.8, 0.1, 0.0 }).Within(1e-9));
+            ed.Mirror();
+            Assert.That(src.Points.Select(p => p.Time), Is.EqualTo(new double[] { 0, 3, 4 }));
+            Assert.That(src.Points.Select(p => p.Value), Is.EqualTo(new[] { 0.0, 0.1, 0.8 }).Within(1e-9));
+            ed.Undo();
+            ed.Undo();
+            Assert.That(src.Points.Select(p => p.Value), Is.EqualTo(new[] { 0.2, 0.9, 1.0 }).Within(1e-9));
+        }
+
+        [Test]
+        public void Mirror_RefusesFrozenPoints()
+        {
+            var (src, ed) = Make((0, 0, true), (4, 1, false));
+            Assert.That(ed.Mirror(), Does.Contain("Frozen"));
+            Assert.That(src.Points[0].Value, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void Replace_IsOneUndoableEdit()
+        {
+            var (src, ed) = Make((0, 0.3, false), (1, 0.5, false), (2, 0.7, false), (4, 1, false));
+            ed.Last();
+            ed.Replace("reset", new[] { new EnvelopePointData(0, 0, false), new EnvelopePointData(4, 1, false) }, "Reset.");
+            Assert.That(src.Points.Count, Is.EqualTo(2));
+            Assert.That(ed.Index, Is.EqualTo(1));
+            ed.Undo();
+            Assert.That(src.Points.Count, Is.EqualTo(4));
+        }
     }
 }

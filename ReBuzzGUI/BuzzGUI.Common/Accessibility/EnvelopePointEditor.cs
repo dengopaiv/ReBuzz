@@ -5,8 +5,11 @@ using System.Linq;
 
 namespace BuzzGUI.Common.Accessibility
 {
-    /// <summary>One envelope point: time (in the source's own unit), value 0..1, and the "frozen" lock.</summary>
-    public readonly record struct EnvelopePointData(double Time, double Value, bool Frozen);
+    /// <summary>
+    /// One envelope point: time (in the source's own unit), value 0..1, the "frozen" lock, and whether it is
+    /// the envelope's one marked point (a wave envelope's sustain point).
+    /// </summary>
+    public readonly record struct EnvelopePointData(double Time, double Value, bool Frozen, bool Marker = false);
 
     /// <summary>How big a step Up/Down/Page Up/Page Down take.</summary>
     public enum EnvelopeValueStep { Fine, Normal, Coarse }
@@ -133,6 +136,12 @@ namespace BuzzGUI.Common.Accessibility
 
         public EditHistory History { get; }
 
+        /// <summary>What the marked point is called ("sustain"), or null when the envelope has no marker.</summary>
+        public string? MarkerName { get; set; }
+
+        /// <summary>False for envelopes without frozen points: Ctrl+I doesn't count them.</summary>
+        public bool HasFreezing { get; set; } = true;
+
         public IEnvelopePointSource? Source
         {
             get => source;
@@ -174,6 +183,7 @@ namespace BuzzGUI.Common.Accessibility
             parts.Add(source.DescribeValue(p.Value));
             string note = source.PointNote(i);
             if (!string.IsNullOrEmpty(note)) parts.Add(note);
+            if (p.Marker && MarkerName != null) parts.Add(MarkerName);
             if (i == 0) parts.Add("start");
             else if (i == pts.Count - 1) parts.Add("end");
             if (p.Frozen) parts.Add("frozen");
@@ -191,7 +201,9 @@ namespace BuzzGUI.Common.Accessibility
             string note = source!.PointNote(index);
             return $"{source.Title}. Point {index + 1} of {Count}, {source.DescribeTimeExact(p.Time)}, {source.DescribeValue(p.Value)}"
                 + (string.IsNullOrEmpty(note) ? "" : ", " + note)
-                + (p.Frozen ? ", frozen" : "") + $". {frozenText}.";
+                + (p.Marker && MarkerName != null ? ", " + MarkerName : "")
+                + (p.Frozen ? ", frozen" : "") + (HasFreezing ? $". {frozenText}." : ".")
+                + (MarkerName != null && !Points.Any(x => x.Marker) ? $" No {MarkerName} point." : "");
         }
 
         // ------------------------------------------------------------------ moving between points
@@ -299,7 +311,7 @@ namespace BuzzGUI.Common.Accessibility
             if (step <= 0) return time;
             double units = time / step;
             double rounded = Math.Round(units);
-            bool onGrid = Math.Abs(units - rounded) < 1e-6;
+            bool onGrid = Math.Abs(units - rounded) < 0.01;   // within 1% of a step (whole-number sources round)
             double n = direction > 0 ? (onGrid ? rounded + 1 : Math.Ceiling(units)) : (onGrid ? rounded - 1 : Math.Floor(units));
             return n * step;
         }
@@ -338,7 +350,7 @@ namespace BuzzGUI.Common.Accessibility
             if (!(t > a.Time && t < b.Time))
                 return "No room for a point here.";
             double v = Interpolate(a, b, t);
-            pts.Insert(left + 1, new EnvelopePointData(t, v, false));
+            pts.Insert(left + 1, new EnvelopePointData(t, v, false, false));
             Apply("add point", pts, left + 1);
             return "Added " + DescribePoint(left + 1);
         }
@@ -376,6 +388,49 @@ namespace BuzzGUI.Common.Accessibility
             pts = pts.Select(p => p with { Frozen = frozen }).ToList();
             Apply(frozen ? "freeze all" : "unfreeze all", pts, index);
             return frozen ? $"All {pts.Count} points frozen" : $"All {pts.Count} points unfrozen";
+        }
+
+        /// <summary>Makes the current point the marked one (sustain), or clears the marker if it already is.</summary>
+        public string ToggleMarker()
+        {
+            if (!IsAvailable) return Unavailable;
+            string name = MarkerName ?? "marker";
+            var pts = Points.ToList();
+            bool set = !pts[index].Marker;
+            for (int i = 0; i < pts.Count; i++)
+                pts[i] = pts[i] with { Marker = set && i == index };
+            Apply(set ? "set " + name : "clear " + name, pts, index);
+            return set ? $"Point {index + 1} is the {name} point" : $"No {name} point";
+        }
+
+        /// <summary>Turns the envelope upside down (value 1 - v). Frozen points stay.</summary>
+        public string Invert()
+        {
+            if (!IsAvailable) return Unavailable;
+            var pts = Points.Select(p => p.Frozen ? p : p with { Value = source!.QuantizeValue(1 - p.Value) }).ToList();
+            Apply("invert", pts, index);
+            return "Inverted. " + DescribePoint(index);
+        }
+
+        /// <summary>Reverses the envelope in time. Not possible with frozen points.</summary>
+        public string Mirror()
+        {
+            if (!IsAvailable) return Unavailable;
+            var pts = Points.ToList();
+            if (pts.Any(p => p.Frozen))
+                return "Frozen points can't be mirrored. Ctrl+Shift+Space unfreezes all points.";
+            double start = pts[0].Time, end = pts[^1].Time;
+            var mirrored = pts.Select(p => p with { Time = start + end - p.Time }).Reverse().ToList();
+            Apply("mirror", mirrored, pts.Count - 1 - index);
+            return "Mirrored. " + DescribePoint(index);
+        }
+
+        /// <summary>Replaces all points as one undoable edit (reset to a default shape...).</summary>
+        public string Replace(string description, IReadOnlyList<EnvelopePointData> points, string spoken)
+        {
+            if (source == null) return Unavailable;
+            Apply(description, points.ToList(), Math.Min(index, points.Count - 1));
+            return spoken + " " + DescribePoint(index);
         }
 
         /// <summary>Sets the current point's time and value from typed text (the Enter dialog). Null text leaves a part unchanged.</summary>
