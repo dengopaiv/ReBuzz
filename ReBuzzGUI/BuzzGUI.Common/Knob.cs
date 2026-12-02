@@ -1,5 +1,9 @@
+using BuzzGUI.Common.Accessibility;
 using System;
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -47,6 +51,7 @@ namespace BuzzGUI.Common
         {
             Knob knob = (Knob)obj;
             knob.UpdateRotateTransform();
+            knob.RaiseAutomationValueChanged();
 
             knob.RaiseEvent(new RoutedPropertyChangedEventArgs<double>((double)args.OldValue, (double)args.NewValue, ValueChangedEvent));
         }
@@ -86,7 +91,74 @@ namespace BuzzGUI.Common
         {
             Minimum = 0.0;
             Maximum = 1.0;
+            Focusable = true;
+            IsTabStop = true;
         }
+
+        // ------------------------------------------------------------------ keyboard and screen reader
+
+        /// <summary>The value as spoken ("-6.0 dB"); null: the number.</summary>
+        public Func<double, string> Describer { get; set; }
+
+        /// <summary>
+        /// The value one key step up or down (direction +1 / -1) from the current one, for knobs whose steps
+        /// aren't even (decibels); null: 1% of the range (Shift: 0.1%, Page Up / Down: 10%).
+        /// </summary>
+        public Func<double, int, EnvelopeValueStep, double> NextValue { get; set; }
+
+        public string DescribeCurrentValue()
+        {
+            try { if (Describer != null) return Describer(Value); } catch { }
+            return Value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        string lastDescription = "";
+
+        void RaiseAutomationValueChanged()
+        {
+            string description = DescribeCurrentValue();
+            if (description == lastDescription) return;
+            string old = lastDescription;
+            lastDescription = description;
+            if (AutomationPeer.ListenerExists(AutomationEvents.PropertyChanged) && UIElementAutomationPeer.FromElement(this) is KnobAutomationPeer peer)
+                peer.RaisePropertyChangedEvent(ValuePatternIdentifiers.ValueProperty, old, description);
+        }
+
+        void Step(int direction, EnvelopeValueStep step)
+        {
+            double v;
+            if (NextValue != null)
+                v = NextValue(Value, direction, step);
+            else
+            {
+                double fraction = step switch { EnvelopeValueStep.Fine => 0.001, EnvelopeValueStep.Normal => 0.01, _ => 0.1 };
+                v = Value + direction * fraction * (Maximum - Minimum);
+            }
+            Value = Math.Max(Minimum, Math.Min(Maximum, v));
+        }
+
+        /// <summary>Up / Right and Down / Left step (Shift: fine steps), Page Up / Down big steps, Home / End the limits.</summary>
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            base.OnKeyDown(e);
+            if (e.Handled) return;
+            var mods = Keyboard.Modifiers;
+            var step = mods == ModifierKeys.Shift ? EnvelopeValueStep.Fine : EnvelopeValueStep.Normal;
+            if (mods != ModifierKeys.None && mods != ModifierKeys.Shift) return;
+            switch (e.Key)
+            {
+                case Key.Up: case Key.Right: Step(+1, step); break;
+                case Key.Down: case Key.Left: Step(-1, step); break;
+                case Key.PageUp when mods == ModifierKeys.None: Step(+1, EnvelopeValueStep.Coarse); break;
+                case Key.PageDown when mods == ModifierKeys.None: Step(-1, EnvelopeValueStep.Coarse); break;
+                case Key.Home when mods == ModifierKeys.None: Value = Minimum; break;
+                case Key.End when mods == ModifierKeys.None: Value = Maximum; break;
+                default: return;
+            }
+            e.Handled = true;
+        }
+
+        protected override AutomationPeer OnCreateAutomationPeer() => new KnobAutomationPeer(this);
 
         public override void OnApplyTemplate()
         {
@@ -191,5 +263,37 @@ namespace BuzzGUI.Common
             grid.CaptureMouse();
             e.Handled = true;
         }
+    }
+
+    /// <summary>A knob is a slider to screen readers: its value is the spoken text (<see cref="Knob.Describer"/>).</summary>
+    public class KnobAutomationPeer : FrameworkElementAutomationPeer, IValueProvider, IRangeValueProvider
+    {
+        public KnobAutomationPeer(Knob owner) : base(owner) { }
+
+        Knob Knob => (Knob)Owner;
+
+        protected override string GetClassNameCore() => "Knob";
+
+        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Slider;
+
+        public override object GetPattern(PatternInterface patternInterface) =>
+            patternInterface == PatternInterface.Value || patternInterface == PatternInterface.RangeValue ? this : base.GetPattern(patternInterface);
+
+        string IValueProvider.Value => Knob.DescribeCurrentValue();
+        bool IValueProvider.IsReadOnly => !Knob.IsEnabled;
+        void IValueProvider.SetValue(string value)
+        {
+            if (!double.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double d))
+                throw new ArgumentException("Enter a number between " + Knob.Minimum + " and " + Knob.Maximum);
+            Knob.Value = Math.Max(Knob.Minimum, Math.Min(Knob.Maximum, d));
+        }
+
+        double IRangeValueProvider.Value => Knob.Value;
+        bool IRangeValueProvider.IsReadOnly => !Knob.IsEnabled;
+        double IRangeValueProvider.Minimum => Knob.Minimum;
+        double IRangeValueProvider.Maximum => Knob.Maximum;
+        double IRangeValueProvider.SmallChange => (Knob.Maximum - Knob.Minimum) / 100;
+        double IRangeValueProvider.LargeChange => (Knob.Maximum - Knob.Minimum) / 10;
+        void IRangeValueProvider.SetValue(double value) => Knob.Value = Math.Max(Knob.Minimum, Math.Min(Knob.Maximum, value));
     }
 }

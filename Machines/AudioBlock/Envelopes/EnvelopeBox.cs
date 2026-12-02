@@ -99,12 +99,12 @@ namespace WDE.AudioBlock
 
         private void EnvelopeBox_MouseLeave(object sender, System.Windows.Input.MouseEventArgs e)
         {
-            this.EnveloperLayer.EnvelopeBoxMouseLeave();
+            this.EnveloperLayer?.EnvelopeBoxMouseLeave();
         }
 
         private void EnvelopeBox_MouseEnter(object sender, System.Windows.Input.MouseEventArgs e)
         {
-            this.EnveloperLayer.EnvelopeBoxMouseEnter();
+            this.EnveloperLayer?.EnvelopeBoxMouseEnter();
         }
 
         internal EnvelopeBox Clone(IEnvelopeLayer enveloperL)
@@ -145,23 +145,24 @@ namespace WDE.AudioBlock
         private void Mi_Click_Reset(object sender, RoutedEventArgs e)
         {
             if (!Freezed)
-                this.EnveloperLayer.ResetEnvelopeBox(this);
+                this.EnveloperLayer?.ResetEnvelopeBox(this);
         }
 
         private void Mi_Click_Delete(object sender, RoutedEventArgs e)
         {
             if (!Freezed)
-                this.EnveloperLayer.DeleteEnvelopeBox(this);
+                this.EnveloperLayer?.DeleteEnvelopeBox(this);
         }
 
         private void Mi_Unchecked(object sender, RoutedEventArgs e)
         {
-            this.EnveloperLayer.SetFreezed(this, false);
+            // A box taken off its canvas has no layer, but bindings can still set its menu item.
+            this.EnveloperLayer?.SetFreezed(this, false);
         }
 
         private void Mi_Checked(object sender, RoutedEventArgs e)
         {
-            this.EnveloperLayer.SetFreezed(this, true);
+            this.EnveloperLayer?.SetFreezed(this, true);
         }
 
         protected override void OnRender(DrawingContext dc)

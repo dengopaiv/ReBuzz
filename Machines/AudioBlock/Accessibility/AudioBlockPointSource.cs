@@ -13,8 +13,6 @@ namespace WDE.AudioBlock
     /// </summary>
     sealed class AudioBlockPointSource : IEnvelopePointSource
     {
-        const double SilenceDb = -60;   // a step down from here is silence
-
         readonly AudioBlock machine;
 
         public AudioBlockPointSource(AudioBlock machine, int blockIndex, bool pan)
@@ -109,11 +107,7 @@ namespace WDE.AudioBlock
                 int pct = (int)Math.Round((value - 0.5) * 200);
                 return pct == 0 ? "centre" : pct < 0 ? $"left {-pct}%" : $"right {pct}%";
             }
-            if (value <= 0) return "silent";
-            double db = Decibels(value);
-            if (db < SilenceDb - 30) return "silent";
-            double shown = Math.Round(db, 1);
-            return (shown > 0 ? "+" : "") + EnvelopePointEditor.Number(shown == 0 ? 0 : shown, 1) + " dB";
+            return DecibelSteps.Describe(value * VolumeMax);
         }
 
         public string ValueEditLabel => IsPan
@@ -157,20 +151,8 @@ namespace WDE.AudioBlock
         };
 
         /// <summary>Volume steps in dB: 0.1, 1 or 6 dB to the next multiple; below -60 dB is silence. Pan steps evenly.</summary>
-        public double? NextValue(double value, int direction, EnvelopeValueStep step)
-        {
-            if (IsPan) return null;
-            double stepDb = step switch { EnvelopeValueStep.Fine => 0.1, EnvelopeValueStep.Normal => 1, _ => 6 };
-            if (value <= 0 || Decibels(value) < SilenceDb - 1e-6)
-                return direction > 0 ? Math.Min(1, Math.Pow(10, SilenceDb / 20) / VolumeMax) : 0;
-            double db = Decibels(value);
-            double units = db / stepDb;
-            double target = direction > 0
-                ? (Math.Floor(units + 1e-6) + 1) * stepDb
-                : (Math.Ceiling(units - 1e-6) - 1) * stepDb;
-            if (target < SilenceDb - 1e-6) return 0;
-            return Math.Min(1, Math.Pow(10, target / 20) / VolumeMax);
-        }
+        public double? NextValue(double value, int direction, EnvelopeValueStep step) =>
+            IsPan ? null : DecibelSteps.Next(value * VolumeMax, direction, step, VolumeMax) / VolumeMax;
 
         public double QuantizeValue(double value)
         {

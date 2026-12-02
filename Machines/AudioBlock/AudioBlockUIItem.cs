@@ -1,10 +1,12 @@
 ﻿using BuzzGUI.Common;
+using BuzzGUI.Common.Accessibility;
 using BuzzGUI.Interfaces;
 using System;
 using System.Linq;
 using System.Reflection;
 using System.Threading;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -93,6 +95,8 @@ namespace WDE.AudioBlock
             knob.ToolTip = knobToolTip;
             knobToolTip.Content = string.Format("{0:0.0} dB", Decibel.FromAmplitude(knob.Value / KNOB_1DB_MIDPOINT));
             knob.MouseLeave += Knob_MouseLeave;
+
+            NameForScreenReaders(index);
 
             this.Children.Add(pattern);
             this.Children.Add(audioSample);
@@ -240,6 +244,57 @@ namespace WDE.AudioBlock
             }
         }
 
+        void RefocusWaveBox()
+        {
+            if (audioSample.IsKeyboardFocused) return;
+            var window = Window.GetWindow(audioSample);
+            if (window != null && !window.IsActive) window.Activate();
+            audioSample.Focus();
+        }
+
+        /// <summary>
+        /// Spoken names ("Row 1 pattern", "Row 1 wave", "Row 1 offset seconds"...), the blank choice read as "none",
+        /// and a gain knob that speaks and steps in dB.
+        /// </summary>
+        void NameForScreenReaders(int index)
+        {
+            string row = $"Row {index + 1} ";
+            AutomationProperties.SetName(pattern, row + "pattern");
+            AutomationProperties.SetHelpText(pattern, "The pattern that plays this row's wave. Applications key: add a new pattern, delete it, color.");
+            AutomationProperties.SetName(audioSample, row + "wave");
+            AutomationProperties.SetHelpText(audioSample, "The wave from the wavetable. Applications key: resample, change pitch, tempo or rate, detect BPM, noise suppression.");
+            AutomationProperties.SetName(numBoxOffsetSeconds, row + "offset seconds");
+            AutomationProperties.SetHelpText(numBoxOffsetSeconds, "Where playback starts in the wave, whole seconds. Up and Down change it; negative adds silence before.");
+            AutomationProperties.SetName(numBoxOffsetMs, row + "offset milliseconds");
+            AutomationProperties.SetHelpText(numBoxOffsetMs, "Where playback starts in the wave, milliseconds added to the seconds. Up and Down change it by 0.1.");
+            AutomationProperties.SetName(knob, row + "gain");
+            AutomationProperties.SetHelpText(knob, "Up and Down change the gain by 1 dB, Shift by 0.1 dB, Page Up and Page Down by 6 dB. Home is silence.");
+            knob.Describer = v => DecibelSteps.Describe(v / KNOB_1DB_MIDPOINT);
+            knob.NextValue = (v, direction, step) =>
+                DecibelSteps.Next(v / KNOB_1DB_MIDPOINT, direction, step, KNOB_MAXIMUM / KNOB_1DB_MIDPOINT) * KNOB_1DB_MIDPOINT;
+            foreach (var combo in new[] { pattern, audioSample })
+            {
+                var c = combo;
+                // Choosing a pattern or a wave does a lot (loads, resets offsets and envelopes): Up and Down open the
+                // list instead of choosing at once, and Enter chooses.
+                c.PreviewKeyDown += (s, e) =>
+                {
+                    if (!c.IsDropDownOpen && (e.Key == Key.Up || e.Key == Key.Down) && Keyboard.Modifiers == ModifierKeys.None)
+                    {
+                        c.IsDropDownOpen = true;
+                        e.Handled = true;
+                    }
+                };
+                c.ItemContainerGenerator.StatusChanged += (s, e) =>
+                {
+                    if (c.ItemContainerGenerator.Status != System.Windows.Controls.Primitives.GeneratorStatus.ContainersGenerated) return;
+                    foreach (var item in c.Items)
+                        if (item is string text && text == "" && c.ItemContainerGenerator.ContainerFromItem(item) is ComboBoxItem container)
+                            AutomationProperties.SetName(container, "none");
+                };
+            }
+        }
+
         private void ContextMenu_ContextMenuOpening(object sender, ContextMenuEventArgs e)
         {
             int wtIndex = audioBlockMachine.MachineState.AudioBlockInfoTable[audioBlockIndex].WavetableIndex;
@@ -335,7 +390,8 @@ namespace WDE.AudioBlock
         {
             audioBlockMachine.MachineState.AudioBlockInfoTable[audioBlockIndex].Gain = (float)(knob.Value / KNOB_1DB_MIDPOINT);
             audioBlockMachine.RaiseUpdateWaveGraphEvent(audioBlockIndex);
-            ShowKnobTooltip();
+            if (knob.IsMouseOver || knob.Dragging)   // keyboard changes are spoken; a tooltip would stay open
+                ShowKnobTooltip();
             audioBlockMachine.NotifyBuzzDataChanged();
         }
 
@@ -467,7 +523,14 @@ namespace WDE.AudioBlock
                 audioBlockMachine.RaiseUpdateWaveGraphEvent(audioBlockIndex, ev);
             }
 
-            audioBlockMachineGUI.UpdateUI();
+            // Refill the boxes after this selection has finished, then give the keyboard back to this box: choosing
+            // a wave refreshes ReBuzz's views and loads the wave, which took the focus out of this window.
+            bool hadFocus = audioSample.IsKeyboardFocusWithin || audioSample.IsDropDownOpen;
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                audioBlockMachineGUI.UpdateUI();
+                if (hadFocus) RefocusWaveBox();
+            }), System.Windows.Threading.DispatcherPriority.Background);
             audioBlockMachine.NotifyBuzzDataChanged();
 
             e.Handled = true;

@@ -148,6 +148,20 @@ sequence editor ("Edit Envelopes" in its menu) or the **Edit envelopes...** butt
 The machine's window can now be used with Tab, the arrows, Space and Enter (other keys stay blocked there,
 so letters don't play notes); it is where a pattern gets its wave.
 
+### The machine window's rows
+
+The window has 16 rows; each row is one audio pattern. Tab goes through a row's five boxes and on to the
+next row; each says its row: "Row 1 pattern", "Row 1 wave", "Row 1 offset seconds", "Row 1 offset
+milliseconds", "Row 1 gain".
+
+| Box | Keys |
+|---|---|
+| Pattern, wave | Up or Down opens the list (choosing does a lot, so arrows don't choose at once); arrows move, Enter chooses, Escape closes the list. The blank choice is read "none". Applications key: the pattern menu (new pattern, delete, color) or the wave menu (resample, pitch, tempo, rate, BPM, noise suppression). |
+| Offset seconds, offset milliseconds | Up and Down: 1 second, 0.1 ms. Where playback starts in the wave. |
+| Gain | Spoken in dB. Up / Down 1 dB (Right / Left too), Shift 0.1 dB, Page Up / Down 6 dB, Home silence, End the most (+13.1 dB). |
+
+After a wave is chosen the keyboard stays on the wave box.
+
 Three panes, **Patterns** ("Audio 00, kick, 2.5 seconds"; "00, no audio"), **Envelopes** ("Volume, off,
 2 points") and **Points**, switched with Ctrl+Tab, as in the [Envelope Block editor](#envelope-editor-envelope-block),
 with the same point keys and the same frozen points (Ctrl+Shift+Space unfreezes all). Differences:
@@ -335,12 +349,11 @@ Code:
 - `ReBuzzGUI/BuzzGUI.Common/Accessibility/ViewCommand.cs`: the command table behind menus, context menus and keys.
 - `ReBuzzGUI/BuzzGUI.Common/Accessibility/EnvelopePointEditor.cs` (keys and speech for any envelope, with undo; unit tests in `ReBuzzTests/EnvelopePointEditorTests.cs`), `EnvelopeEditorElement.cs` (the focusable, drawn editor), `PatternEnvelopeEditing.cs` (lets a machine take over Enter in the sequence editors), `ChooserWindow.cs` (searchable list dialog), `TextPrompt.cs`.
 - `Machines/EnvelopeBlock/Accessibility/`: the Envelope Block window and the adapter between its slots and the shared editor.
-- `Machines/AudioBlock/Accessibility/`: the Audio Block envelope window and its adapter; `BeatTickTime.cs` in BuzzGUI.Common is the shared "beat 2, tick 3" time.
+- `Machines/AudioBlock/Accessibility/`: the Audio Block envelope window and its adapter; `BeatTickTime.cs` in BuzzGUI.Common is the shared "beat 2, tick 3" time, `DecibelSteps.cs` the shared dB speech and steps. The row boxes are named in `AudioBlockUIItem.cs`; `Knob` (BuzzGUI.Common) is now a keyboard slider with a spoken value, and `NumericUpDown` keeps its inner parts out of the Tab order.
 - `ReBuzzGUI/BuzzGUI.EnvelopeControl/WaveEnvelopeSource.cs`: the wave envelope seen by the shared editor; `EnvelopeControl` puts the editor on top of the drawn envelope.
 
 ## Not yet accessible
 
-- The rows of Audio Block's machine window (pattern, wave, offset and gain boxes have no spoken names yet).
 - The ADSR button in the wave parameters (it does nothing in ReBuzz yet).
 - The graphical parameter window and most plugin GUIs.
 - The dialogs some waveform edits open (gain, pitch, tempo, rate, noise suppression) are ReBuzz's own and not yet checked with a screen reader.

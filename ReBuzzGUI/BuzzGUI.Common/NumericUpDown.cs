@@ -54,6 +54,23 @@ namespace BuzzGUI.Common
             : base()
         {
             updateValueString();
+            // Parts of the template (a border, the arrow buttons) could take the keyboard focus, so Tab stopped on
+            // nameless spots inside the box. The box itself has the focus; Up and Down change the value.
+            Loaded += (s, e) => MakeTemplatePartsUnfocusable(this);
+        }
+
+        static void MakeTemplatePartsUnfocusable(DependencyObject parent)
+        {
+            for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(parent); i++)
+            {
+                var child = System.Windows.Media.VisualTreeHelper.GetChild(parent, i);
+                if (child is UIElement element)
+                {
+                    element.Focusable = false;
+                    if (element is Control control) control.IsTabStop = false;
+                }
+                MakeTemplatePartsUnfocusable(child);
+            }
         }
 
         #region Properties
