@@ -1,0 +1,43 @@
+# Machine accessibility audit
+
+Checks every machine in ReBuzz's "New machine" catalogue for what a screen reader gets from it. The audit runs
+on a hidden desktop, so it never touches your screen, keyboard or NVDA.
+
+```powershell
+.\tools\accessibility-audit\Run-MachineAudit.ps1                       # everything, roughly 30 minutes
+.\tools\accessibility-audit\Run-MachineAudit.ps1 -Only "Pedal*"        # some machines
+.\tools\accessibility-audit\Run-MachineAudit.ps1 -Resume               # carry on after an interrupted run
+```
+
+Build ReBuzz first (x64 Release); `-Exe` points at another ReBuzz.exe, such as the one in `dist\`.
+
+For each machine the audit:
+
+1. Creates it through the New machine dialog.
+2. Reads its **Parameters pane** in the machine view: every parameter's name and value text.
+3. Opens its **window** (Ctrl+W) and reads the UI Automation tree. That is the information NVDA gets. It
+   records:
+   - controls without a name;
+   - list items named after a program type, such as `BuzzGUI.ParameterWindow.ParameterVM`;
+   - focusable things with no name;
+   - values that are bare numbers;
+   - the text on the window, which could name the controls.
+4. **Tabs** through the window. It records the Tab order, the stops a screen reader can't see, the controls
+   Tab never reaches, and whether Tab wraps around, gets stuck or leaves the window.
+5. Records any message box, crash or hang. If ReBuzz crashes or hangs, it restarts ReBuzz and goes on.
+6. Deletes the machine.
+
+The results go to `build\accessibility-audit\`:
+
+| File | What it holds |
+|---|---|
+| `report.md` | A summary, problems shared by many machines, a table and details for each machine. |
+| `results.jsonl` | One JSON line per machine; `Write-AuditReport.ps1` rebuilds the report from it. |
+| `catalogue.txt` | The machines the New machine dialog offers. |
+| `runner.log` | Progress, dialogs and errors. |
+
+The catalogue holds only the machines the x64 build can load: 64-bit native machines and the managed
+(".NET") ones. The 32-bit DLLs in `Gear` are not offered.
+
+Files: `Run-MachineAudit.ps1` (launcher and hidden desktop), `AuditRunner.ps1` (runs on the hidden desktop),
+`AuditNative.cs` (Win32 key posting, windows, message boxes), `Write-AuditReport.ps1`.
