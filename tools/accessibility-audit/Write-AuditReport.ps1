@@ -79,7 +79,7 @@ foreach ($g in ($sig | Where-Object { $_.Count -gt 1 })) {
     if ($w.unnamed.Count) { W "- Controls without a name: $(Esc ((Uniq $w.unnamed) -join '; '))" }
     if ($w.unnamedFocusable.Count) { W "- Focusable, no name, not a control: $(Esc ((Uniq $w.unnamedFocusable) -join '; '))" }
     $inv = @($g.Group | ForEach-Object { $_.x.w.invisibleTabStops } | Measure-Object -Minimum -Maximum)
-    W "- Tab: $(Esc $w.tabEnd); stops a screen reader cannot see: $($inv.Minimum) to $($inv.Maximum) (about one per parameter slider; counts above are for $(Esc (Label $g.Group[0].x.r)))"
+    W "- Tab: $(Esc $w.tabEnd); stops a screen reader cannot see: $($inv.Minimum) to $($inv.Maximum) (the lists above are from $(Esc (Label $g.Group[0].x.r)))"
     W
 }
 

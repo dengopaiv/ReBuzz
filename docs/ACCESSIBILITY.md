@@ -331,6 +331,10 @@ order:
 4. a list's own name in the program;
 5. the text next to it.
 
+A machine's menu bar is reached with Alt, as in any Windows program, and is not a Tab stop. An empty list
+is a Tab stop of its own ("Midi outs, list, empty") until it has items. Scroll bar buttons are named
+("Scroll up", "Page down").
+
 In a table, with a label at the start of each row and a heading over each column, the name is "row, column":
 DAW Control's boxes are "Play, Channel", "Play, Note", "Play, CC", "Play, Auto". A label that names several
 controls gets numbers ("Length 1", "Length 2"). This happens for every machine window, so a new machine's
@@ -351,7 +355,8 @@ description, which NVDA reads after the name when object descriptions are on.
 Tab goes through a strip, then on to the next. **Shift+F10** (or the Applications key) opens the strip's
 menu: on P1 to P4 that slider's menu (Reset, Open, Select Param, Track, Flip); anywhere else the connection
 menu (Reset Connection, Reset All, Clear MIDI bindings, Select Connection). The small menus above the
-sliders are not Tab stops; they took the focus and gave it straight back.
+sliders are not Tab stops; they took the focus and gave it straight back. Choosing another connection
+renames the strip's controls straight away.
 
 ## Settings (Preferences, General)
 
@@ -420,6 +425,5 @@ Code:
 
 - The ADSR button in the wave parameters (it does nothing in ReBuzz yet).
 - Native plugin windows the plugin draws itself (they expose nothing to screen readers).
-- The scroll bars of machine windows show as unnamed buttons when a screen reader explores the window; they are hidden and not Tab stops.
 - The dialogs some waveform edits open (gain, pitch, tempo, rate, noise suppression) are ReBuzz's own and not yet checked with a screen reader.
 - Copy/paste of machines in the machine list.

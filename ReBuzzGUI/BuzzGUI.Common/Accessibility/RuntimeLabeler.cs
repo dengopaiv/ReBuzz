@@ -66,6 +66,7 @@ namespace BuzzGUI.Common.Accessibility
             var controls = new List<FrameworkElement>();
             var itemsControls = new List<ItemsControl>();
             Collect(root, root, texts, controls, itemsControls, insideControl: false);
+            AutomationNaming.NameScrollBarButtons(root);
 
             foreach (var ic in itemsControls) NameItems(ic);
 
@@ -106,6 +107,30 @@ namespace BuzzGUI.Common.Accessibility
             }
         }
 
+        static readonly DependencyProperty EmptyStopProperty =
+            DependencyProperty.RegisterAttached("EmptyStop", typeof(bool), typeof(RuntimeLabeler), new PropertyMetadata(false));
+
+        /// <summary>Tab only goes to a list's items, so an empty list was skipped. As in Windows dialogs, it is a Tab stop
+        /// of its own until it has items ("Midi outs, list, empty").</summary>
+        static void EmptyListTabStop(ListBox list)
+        {
+            bool made = (bool)list.GetValue(EmptyStopProperty);
+            if (list.Items.Count == 0 && !made)
+            {
+                list.SetValue(EmptyStopProperty, true);
+                list.Focusable = true;
+                list.IsTabStop = true;
+                KeyboardNavigation.SetTabNavigation(list, KeyboardNavigationMode.Local);
+            }
+            else if (list.Items.Count > 0 && made)
+            {
+                list.ClearValue(EmptyStopProperty);         // items again: the list's own Tab behaviour
+                list.ClearValue(UIElement.FocusableProperty);
+                list.ClearValue(Control.IsTabStopProperty);
+                list.ClearValue(KeyboardNavigation.TabNavigationProperty);
+            }
+        }
+
         static void Give(FrameworkElement c, string name)
         {
             AutomationProperties.SetName(c, name);
@@ -130,6 +155,17 @@ namespace BuzzGUI.Common.Accessibility
                     var r = Bounds(lbl, root);
                     if (r != Rect.Empty) texts.Add((CleanLabel(ls), r));
                 }
+
+                // A machine's menu bar: Alt reaches it, as in any Windows program; as a Tab stop it ended the Tab order.
+                if (node is Menu mb && mb.IsMainMenu && mb.TemplatedParent == null && KeyboardNavigation.GetTabNavigation(mb) != KeyboardNavigationMode.None)
+                {
+                    mb.IsTabStop = false;
+                    KeyboardNavigation.SetTabNavigation(mb, KeyboardNavigationMode.None);
+                }
+
+                // An empty list: Tab only goes to a list's items, so it was skipped; as in Windows dialogs, the list itself
+                // is a Tab stop until it has items ("Midi outs, list, empty").
+                if (node is ListBox elb && elb.TemplatedParent == null) EmptyListTabStop(elb);
 
                 // A machine's own scroll area: focusable by default, but nothing to say and not a Tab stop.
                 if (node is ScrollViewer sv && sv.TemplatedParent == null && sv.Focusable) sv.Focusable = false;

@@ -23,6 +23,10 @@ Remove-Item (Join-Path $OutDir 'done.txt') -ErrorAction SilentlyContinue
 $FocusLogPath = Join-Path $OutDir 'focus.log'
 Remove-Item $FocusLogPath -ErrorAction SilentlyContinue
 $env:REBUZZ_FOCUS_LOG = $FocusLogPath
+# And every spoken announcement here (ScreenReader.Announce).
+$SpeechLogPath = Join-Path $OutDir 'speech.log'
+Remove-Item $SpeechLogPath -ErrorAction SilentlyContinue
+$env:REBUZZ_SPEECH_LOG = $SpeechLogPath
 function Last-Focus { try { $l = Get-Content $FocusLogPath -Tail 1 -ErrorAction Stop; return (($l -split "`t") | Select-Object -Skip 1) -join ' ' } catch { return '' } }
 function Log([string]$s) { Add-Content -Path $LogPath -Value ("{0:HH:mm:ss} {1}" -f (Get-Date), $s) }
 

@@ -53,7 +53,8 @@ namespace WDE.ConnectionMixer
         private bool sliderDragging;
         private ConnectionMixer cmm;
 
-        public int MixerNumber { get; set; }
+        int mixerNumber;
+        public int MixerNumber { get => mixerNumber; set { mixerNumber = value; ScheduleNameRefresh(); } }   // strips can swap places
 
         public string VUMeterToolTip { get; set; }
         public double VUMeterLevelL { get; set; }
@@ -123,6 +124,7 @@ namespace WDE.ConnectionMixer
 
                     AssignToMachineEvents(selectedConnection, true);
                 }
+                ScheduleNameRefresh();
             }
         }
 
@@ -1403,11 +1405,13 @@ namespace WDE.ConnectionMixer
                 }
             }
             MachineParameters[num] = null;
+            ScheduleNameRefresh();
         }
 
         private void AssignMachineParam(IParameter par, int num, int track)
         {
             MachineParameters[num] = par;
+            ScheduleNameRefresh();
             Slider s = ParamSliders[num];
             s.ValueChanged -= Slider_ValueChanged;
             s.Tag = num;

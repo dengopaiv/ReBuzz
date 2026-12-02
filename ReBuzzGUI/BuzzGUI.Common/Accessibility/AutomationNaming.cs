@@ -46,6 +46,37 @@ namespace BuzzGUI.Common.Accessibility
                 new RoutedEventHandler((sender, e) => CopyShortcutsLater(sender as ItemsControl)));
         }
 
+        /// <summary>
+        /// A scroll bar's arrow and page buttons have no text, so screen readers list them as nameless buttons, also
+        /// while the scroll bar is hidden. Names them after their command ("Scroll up", "Page down") under
+        /// <paramref name="root"/>, hidden parts included.
+        /// </summary>
+        public static void NameScrollBarButtons(DependencyObject root)
+        {
+            if (root == null) return;
+            if (root is RepeatButton b && b.TemplatedParent is ScrollBar && string.IsNullOrEmpty(AutomationProperties.GetName(b)))
+            {
+                string? name = ScrollBarButtonName(b.Command);
+                if (name != null) AutomationProperties.SetName(b, name);
+            }
+            int n = VisualTreeHelper.GetChildrenCount(root);
+            for (int i = 0; i < n; i++)
+                NameScrollBarButtons(VisualTreeHelper.GetChild(root, i));
+        }
+
+        static string? ScrollBarButtonName(System.Windows.Input.ICommand? command)
+        {
+            if (command == ScrollBar.LineUpCommand) return "Scroll up";
+            if (command == ScrollBar.LineDownCommand) return "Scroll down";
+            if (command == ScrollBar.LineLeftCommand) return "Scroll left";
+            if (command == ScrollBar.LineRightCommand) return "Scroll right";
+            if (command == ScrollBar.PageUpCommand) return "Page up";
+            if (command == ScrollBar.PageDownCommand) return "Page down";
+            if (command == ScrollBar.PageLeftCommand) return "Page left";
+            if (command == ScrollBar.PageRightCommand) return "Page right";
+            return null;
+        }
+
         static void CopyShortcutsLater(ItemsControl? menu)
         {
             if (menu == null)
@@ -78,6 +109,7 @@ namespace BuzzGUI.Common.Accessibility
             // does not give it to screen readers.
             LinkLabels(root);
             Walk(root);
+            NameScrollBarButtons(root);
         }
 
         static void LinkLabels(DependencyObject node)

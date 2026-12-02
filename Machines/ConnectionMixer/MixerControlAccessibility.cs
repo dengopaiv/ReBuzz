@@ -48,6 +48,20 @@ namespace WDE.ConnectionMixer
             RefreshAccessibleNames();
         }
 
+        bool nameRefreshPending;
+
+        /// <summary>The connection, a P slider's parameter or the strip's place changed: names follow (once, after the change).</summary>
+        void ScheduleNameRefresh()
+        {
+            if (nameRefreshPending || textBlockVol == null) return;     // textBlockVol: before InitializeComponent
+            nameRefreshPending = true;
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, new Action(() =>
+            {
+                nameRefreshPending = false;
+                RefreshAccessibleNames();
+            }));
+        }
+
         string StripName => $"Strip {MixerNumber}";
 
         string ConnectionText => SelectedConnection == null

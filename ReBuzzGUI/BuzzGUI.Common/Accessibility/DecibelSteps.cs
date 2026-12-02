@@ -28,6 +28,10 @@ namespace BuzzGUI.Common.Accessibility
             double target = direction > 0
                 ? (Math.Floor(units + 1e-6) + 1) * stepDb
                 : (Math.Ceiling(units - 1e-6) - 1) * stepDb;
+            // A value stored as a whole number (the mixer's 1 dB is 0.99997 dB) or just off the grid (+12.04 dB at the
+            // top): the next grid step is barely a change, and sounds the same. Take one more step.
+            if (Math.Abs(target - units * stepDb) < stepDb / 4)
+                target += direction > 0 ? stepDb : -stepDb;
             if (target < SilenceDb - 1e-6) return 0;
             return Math.Min(maxAmplitude, Math.Pow(10, target / 20));
         }
