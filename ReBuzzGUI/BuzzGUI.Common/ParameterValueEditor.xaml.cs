@@ -56,6 +56,10 @@ namespace BuzzGUI.Common
             minimum = mini;
             maximum = maxi;
             text.Text = string.Format("[{0}..{1}]", mini, maxi);
+            // Screen readers: say what to type and the range (the range on screen is a separate text).
+            Title = $"Type a value, {mini} to {maxi}";
+            System.Windows.Automation.AutomationProperties.SetName(textBox, $"Value, {mini} to {maxi}");
+            System.Windows.Automation.AutomationProperties.SetHelpText(textBox, "Enter sets it, Escape cancels.");
 
             Validate();
             if (select)
@@ -89,6 +93,12 @@ namespace BuzzGUI.Common
             {
                 this.DialogResult = true;
                 this.Close();
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Return)
+            {
+                // Shown only in red otherwise.
+                Accessibility.ScreenReader.Announce($"Not a value from {minimum} to {maximum}");
                 e.Handled = true;
             }
 

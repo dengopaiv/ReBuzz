@@ -51,5 +51,13 @@ Shift+F10 menu, steps the volume and logs the values (`runner.log`) and announce
 .\tools\accessibility-audit\Run-MachineAudit.ps1 -Only "Connection Mixer*" -Probe .\tools\accessibility-audit\probes\connection-mixer.ps1 -OutDir build\audit-probe
 ```
 
+`probes\parameter-window.ps1` tries the standard parameter window of a machine without a window of its own:
+Shift+F10 on a slider (the parameter's menu, no system menu), and a digit (the number box: its name, an
+out-of-range value refused, a value set):
+
+```powershell
+.\tools\accessibility-audit\Run-MachineAudit.ps1 -Only "FSM KickXP*" -Probe .\tools\accessibility-audit\probes\parameter-window.ps1 -OutDir build\audit-probe
+```
+
 Files: `Run-MachineAudit.ps1` (launcher and hidden desktop), `AuditRunner.ps1` (runs on the hidden desktop),
 `AuditNative.cs` (Win32 key posting, windows, message boxes), `Write-AuditReport.ps1`.

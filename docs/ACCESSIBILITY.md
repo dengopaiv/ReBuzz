@@ -3,6 +3,19 @@
 ReBuzz can be used with NVDA, JAWS and Narrator. Spoken feedback goes through
 Windows UI Automation notifications, so no screen reader specific add-on is needed.
 
+## A first song, by keyboard
+
+1. **F3**, the machine list. **Ctrl+Shift+N**, type part of a name ("kick"), Enter. The new machine gets a
+   track in the sequence with an empty pattern "00" at bar 1.
+2. **Ctrl+T** (connect output to...), choose Master, Enter.
+3. **Ctrl+E** opens pattern "00" in the pattern editor. Type notes and values as in Buzz; every move is spoken
+   ("row 5, C 4").
+4. **F5** plays, **F8** stops; **Shift+F1** says where the song is.
+5. **F4**, the sequence editor, places more patterns; **Ctrl+S** saves.
+
+Help text: many controls have a description (what the keys do, what a mixer strip is connected to). NVDA reads
+it when "Report object descriptions" is on (NVDA settings, Object presentation).
+
 ## What is accessible
 
 | Area | How |
@@ -16,7 +29,7 @@ Windows UI Automation notifications, so no screen reader specific add-on is need
 | Audio Block envelopes | Volume and pan envelopes of the audio in each Audio Block pattern: volume spoken in dB, pan as "left 40%", times as beat and tick or seconds. See [Audio Block envelopes](#audio-block-envelopes). |
 | Envelope editor | Envelope Block automation: assign a parameter to a slot, then add, move and shape points by keys; values spoken as the parameter shows them ("1.2 kHz"), times as "beat 2, tick 3". See [Envelope editor](#envelope-editor-envelope-block). |
 | Waveform editor | Chopping and editing samples by keyboard: positions spoken in your unit, jumps between hits (drum attacks), Enter saves the selection as a new wave, Slice at hits. See [Waveform editor](#waveform-editor-chopping-and-editing-samples). |
-| Machine windows (Ctrl+W) | The standard parameter window: sliders named after the parameter ("Amp Env, Decay", "Track 1 Volume"), values as the machine shows them, the first slider focused when the window opens. Machine GUIs without labels for screen readers are named at runtime from their data and the text on screen. The Connection Mixer has named strips and a keyboard volume. See [Machine windows](#machine-windows). |
+| Machine windows (Ctrl+W) | The standard parameter window: sliders named after the parameter ("Amp Env, Decay", "Track 1 Volume"), values as the machine shows them, the first slider focused when the window opens, a digit to type an exact value, Shift+F10 for the parameter's menu. Machine GUIs without labels for screen readers are named at runtime from their data and the text on screen. The Connection Mixer has named strips and a keyboard volume. See [Machine windows](#machine-windows). |
 | Labels | Icon buttons get names from their tooltips (Play, Stop, Save...). Every box that has a label on screen ("Pattern:", "Beats:", "Wave:"...) gets that label as its name; tiny symbol buttons (+, C, X) get their tooltip. This runs for every view and for theme files. |
 | Status | View changes, play/stop/record/loop, BPM changes, machines added/removed, connections, mute/solo/bypass, song opened/saved, undo/redo. |
 
@@ -26,7 +39,11 @@ Every action is in a menu, with its shortcut shown next to it:
 
 - **Machine menu** in the menu bar (Alt, then M): all machine list actions, "Machine list view" (Shift+F3) and "Speak status" (Shift+F1).
 - **Wave menu** (Alt, then W): all wavetable actions; enabled in the wavetable view.
-- **Context menus**: Applications key or Shift+F10 on a machine, a connection, a wave or a file.
+- **Context menus**: Applications key or Shift+F10 on a machine, a connection, a wave or a file, in the
+  sequence editor, in the envelope editors, on a parameter in a machine window and on a Connection Mixer strip.
+  Where nothing has a menu, Shift+F10 says "No menu here".
+- **Menu bars** of the envelope editor windows (Pattern, Slot, Point; Pattern, Envelope, Point) and of some
+  machine windows: Alt, as in any Windows program.
 
 Shortcuts are speed-ups for the same commands. Insert is not used, because it is the NVDA and JAWS key
 (Insert still works as an extra for sighted users).
@@ -215,6 +232,17 @@ In the file list:
 | Ctrl+L, Alt+D | Type a folder path, Enter to go there (as in Explorer) |
 | Ctrl+F | Search below this folder |
 
+Entering a folder says its name and how many items it has. The file list opens in the folder used
+last time. Only folders and supported sound files are listed; hidden folders are not.
+
+The layer grid reads each cell with its column ("Loop end 11025"); F2 edits a cell, Enter accepts.
+The clickable path bar above the file list is not in the Tab order (use Left and Ctrl+L instead).
+Play layer, Stop layer and Add layer are disabled: ReBuzz has not implemented them yet.
+
+Copy and paste of waves (Ctrl+C / Ctrl+V in the wave list) work again: .NET no longer reads ReBuzz's
+own wave format back from the Windows clipboard, so ReBuzz keeps the copied wave itself (the clipboard
+still gets the audio for other programs).
+
 ### Wave envelope
 
 The machine that plays a wave (Matilde Tracker, for example) can shape it with envelopes (volume, and
@@ -238,13 +266,6 @@ The keys are the same as in the [envelope editor](#envelope-editor-envelope-bloc
 | Escape | Back to the wave list |
 
 Its menu (Applications key, and "Wave envelope" in the Wave menu) also has **Invert**, **Mirror** and **Reset**.
-
-Entering a folder says its name and how many items it has. The file list opens in the folder used
-last time. Only folders and supported sound files are listed; hidden folders are not.
-
-The layer grid reads each cell with its column ("Loop end 11025"); F2 edits a cell, Enter accepts.
-The clickable path bar above the file list is not in the Tab order (use Left and Ctrl+L instead).
-Play layer, Stop layer and Add layer are disabled: ReBuzz has not implemented them yet.
 
 ## Waveform editor (chopping and editing samples)
 
@@ -300,10 +321,6 @@ Choices (Wave menu, Waveform editor, Editor settings; also in Preferences):
 | Chop names | Source and number ("amen 1", "amen 2"), Source_part, Ask each time |
 | After a chop | Select up to the next hit, Cursor at the end, Keep the selection |
 
-Copy and paste of waves (Ctrl+C / Ctrl+V in the wave list) work again: .NET no longer reads ReBuzz's
-own wave format back from the Windows clipboard, so ReBuzz keeps the copied wave itself (the clipboard
-still gets the audio for other programs).
-
 ## Machine windows
 
 Ctrl+W on a machine in the machine list opens its window.
@@ -315,12 +332,15 @@ track: "Track 2 Volume". Keys on a slider:
 
 | Key | Does |
 |---|---|
-| Up / Down | One step |
+| Up / Down, Right / Left | One step |
 | Page Up / Page Down | A sixteenth of the range |
 | Home / End | Minimum / maximum |
+| A digit (0 to 9) | Type the exact number: a box opens with that digit ("Value, 1 to 240"); Enter sets it, Escape cancels. A number out of range is refused with "Not a value from 1 to 240". The number is the machine's own value, as in a pattern, not the text the slider speaks. |
+| Shift+F10, Applications key | The parameter's menu: Bind to MIDI Controller, Unbind All, Attributes, Copy Preset, Paste Preset, Unlock All, Invert Locks, Add Track, Delete Last Track, Settings... |
 
 The first slider has the focus when the window opens. Tab goes through the sliders, then the page tab, the
-preset box and the buttons (Presets..., Help, Edit >>).
+preset box and the buttons (Presets..., Help, Edit >>). The same number box opens from the parameter's menu
+(Attributes, then an attribute, then Other...).
 
 **Machine GUIs that give screen readers nothing** (DAW Control, Jeskola Note Matrix, Loop Recorder,
 GuitarChordBox and others) are named at runtime. Each unnamed box, button or list gets a name from, in
@@ -332,9 +352,9 @@ order:
 5. the text next to it.
 
 Shift+F10 where nothing has a menu says "No menu here" (Windows would otherwise open the window's
-system menu: Restore, Move, Minimize...). A machine's menu bar is reached with Alt, as in any Windows program, and is not a Tab stop. An empty list
-is a Tab stop of its own ("Midi outs, list, empty") until it has items. Scroll bar buttons are named
-("Scroll up", "Page down").
+system menu: Restore, Move, Minimize...). Alt+Space still opens the system menu. A machine's menu bar is
+reached with Alt, as in any Windows program, and is not a Tab stop. An empty list is a Tab stop of its own
+("Midi outs, list, empty") until it has items. Scroll bar buttons are named ("Scroll up", "Page down").
 
 In a table, with a label at the start of each row and a heading over each column, the name is "row, column":
 DAW Control's boxes are "Play, Channel", "Play, Note", "Play, CC", "Play, Auto". A label that names several
@@ -363,6 +383,8 @@ sliders are not Tab stops; they took the focus and gave it straight back. Choosi
 renames the strip's controls straight away.
 
 ## Settings (Preferences, General)
+
+View menu (Alt, then V), Preferences..., the General page.
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -402,7 +424,17 @@ x:Name, what a screen reader is told (or `peer=none` when it is told nothing) an
 
 **Machine audit.** `tools/accessibility-audit/Run-MachineAudit.ps1` creates every machine in the catalogue on
 a hidden desktop. It reads each machine's parameters and window as UI Automation sees them, Tabs through the
-window, and writes a report. See `tools/accessibility-audit/README.md`.
+window, and writes a report. See `tools/accessibility-audit/README.md`. Probe scripts in
+`tools/accessibility-audit/probes/` check one machine's window in depth (the Connection Mixer's menus and dB
+keys, the standard parameter window's menu and number box), using `-Only` and `-Probe`.
+
+**Unit tests** for the shared logic (envelope point keys, hit detection, dB steps), after a build:
+
+```
+dotnet test build\Release\x64\ReBuzzTests\bin\x64\Release\net10.0-windows10.0.26100.0\ReBuzzTests.dll --filter "FullyQualifiedName~EnvelopePointEditorTests|FullyQualifiedName~WaveAnalysisTests|FullyQualifiedName~DecibelStepsTests"
+```
+
+The native-machine tests in ReBuzzTests fail in the x64-only build, because `FakeNativeGenerator.dll` isn't built.
 
 Code:
 - `ReBuzzGUI/BuzzGUI.Common/Accessibility/ScreenReader.cs`: `ScreenReader.Announce(text)`, usable from any GUI project.
@@ -422,7 +454,10 @@ Code:
   - `Accessibility/IDescribedValue.cs`: how a view model gives its name and value text.
   - `Accessibility/RuntimeLabeler.cs`: names GUIs at runtime.
   - `BuzzGUI.ParameterWindow/ParameterWindow.cs`: focus on opening, Tab order.
-  - `Machines/ConnectionMixer/MixerControlAccessibility.cs`: the mixer strips.
+  - `ParameterValueEditor.xaml.cs` (BuzzGUI.Common): the number box.
+  - `Accessibility/SystemMenuGuard.cs`: "No menu here" instead of the system menu on Shift+F10.
+  - `Accessibility/AutomationNaming.cs`: also names scroll bar buttons.
+  - `Machines/ConnectionMixer/MixerControlAccessibility.cs`: the mixer strips. dB steps are unit tested in `ReBuzzTests/DecibelStepsTests.cs`.
 - `ReBuzzGUI/BuzzGUI.EnvelopeControl/WaveEnvelopeSource.cs`: the wave envelope seen by the shared editor; `EnvelopeControl` puts the editor on top of the drawn envelope.
 
 ## Not yet accessible
@@ -431,3 +466,6 @@ Code:
 - Native plugin windows the plugin draws itself (they expose nothing to screen readers).
 - The dialogs some waveform edits open (gain, pitch, tempo, rate, noise suppression) are ReBuzz's own and not yet checked with a screen reader.
 - Copy/paste of machines in the machine list.
+
+Not planned: VST plugins (hosted by Polac VST machines) and their windows. This fork is about Buzz machines;
+use a host such as REAPER for VST plugins.
