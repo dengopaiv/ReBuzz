@@ -1,7 +1,8 @@
-﻿using BuzzGUI.Common;
+using BuzzGUI.Common;
 using BuzzGUI.Common.Accessibility;
 using BuzzGUI.FileBrowser;
 using BuzzGUI.Interfaces;
+using BuzzGUI.WaveformControl;
 using BuzzGUI.WavetableView;
 using System;
 using System.Collections.Generic;
@@ -25,7 +26,7 @@ namespace ReBuzz.Accessibility
     /// finds its parts after loading and fixes them up, whatever the theme:
     ///   - names for the lists, the "&lt;&lt;" / "&gt;&gt;" buttons and the unlabelled sliders and combo boxes,
     ///     volume sliders that speak decibels, layer buttons that do nothing disabled;
-    ///   - panes: Waves, Files, Layers, Parameters. Ctrl+Tab / Ctrl+Shift+Tab move between them, Escape returns to Waves;
+    ///   - panes: Waves, Files, Layers, Editor (BuzzGUI.WaveformControl.WaveformEditorAccessibility), Parameters. Ctrl+Tab / Ctrl+Shift+Tab move between them, Escape returns to Waves;
     ///   - keys in the wave list: Space plays, Shift+Space stops, Delete clears, Ctrl+C / Ctrl+V copy and paste, Enter goes to the files;
     ///   - keys in the file list (BuzzGUI.FileBrowser / WavetableVM): Enter loads the file into the selected wave or opens a folder,
     ///     Left goes up, Space plays the file;
@@ -34,7 +35,7 @@ namespace ReBuzz.Accessibility
     /// </summary>
     internal sealed class AccessibleWavetable
     {
-        enum Pane { Waves, Files, Layers, Parameters }
+        enum Pane { Waves, Files, Layers, Editor, Parameters }
 
         readonly UserControl view;
         readonly WavetableVM vm;
@@ -44,6 +45,8 @@ namespace ReBuzz.Accessibility
         DataGrid layerGrid;
         TabControl tabs;
         TabItem parametersTab;
+        TabItem editorTab;
+        WaveformControl waveformControl;
         Panel slotButtons;
         Panel layerButtons;
         Control firstParameter;
@@ -51,6 +54,20 @@ namespace ReBuzz.Accessibility
 
         /// <summary>Wave menu: every wavetable action with its key.</summary>
         public IReadOnlyList<ViewCommand> Commands { get; }
+
+        readonly LazyEditorCommands editorCommands;
+
+        /// <summary>A command list that is filled in later (the Wave menu is built before the view is loaded).</summary>
+        sealed class LazyEditorCommands : IReadOnlyList<ViewCommand>
+        {
+            readonly Func<IReadOnlyList<ViewCommand>> source;
+            public LazyEditorCommands(Func<IReadOnlyList<ViewCommand>> source) { this.source = source; }
+            IReadOnlyList<ViewCommand> List => source() ?? Array.Empty<ViewCommand>();
+            public ViewCommand this[int index] => List[index];
+            public int Count => List.Count;
+            public IEnumerator<ViewCommand> GetEnumerator() => List.GetEnumerator();
+            System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+        }
 
         readonly ViewCommand loadCommand, pathCommand, playCommand, stopCommand, copyCommand, pasteCommand, clearCommand;
         readonly IReadOnlyList<ViewCommand> waveListCommands;
@@ -97,11 +114,20 @@ namespace ReBuzz.Accessibility
             var upCommand = new ViewCommand { Header = "Go _up a folder", Gesture = "Left", Execute = () => { FocusPane(Pane.Files, false); fileBrowser?.NavigateToParent(); }, CanExecute = () => fileBrowser != null };
             var searchCommand = new ViewCommand { Header = "Search _in files", Gesture = "Ctrl+F", Execute = FocusSearchBox, CanExecute = () => fileBrowser != null };
 
+            // The theme XAML is already parsed, so the waveform editor (inside the Editor tab) exists now.
+            waveformControl = LogicalDescendants(view).OfType<WaveformControl>().FirstOrDefault();
+            if (waveformControl?.Editor != null)
+                waveformControl.Editor.LeaveRequested += () => FocusPane(Pane.Waves, false);
+
+            // The waveform editor's own commands for the Wave menu.
+            editorCommands = new LazyEditorCommands(() => waveformControl?.Editor?.Commands);
+
             var paneCommands = new[]
             {
                 new ViewCommand { Header = "Go to _waves", Gesture = "Escape", Execute = () => FocusPane(Pane.Waves, true) },
                 new ViewCommand { Header = "Go to file_s", Execute = () => FocusPane(Pane.Files, true) },
                 new ViewCommand { Header = "Go to la_yers", Execute = () => FocusPane(Pane.Layers, true) },
+                new ViewCommand { Header = "Go to waveform _editor", Execute = () => FocusPane(Pane.Editor, true) },
                 new ViewCommand { Header = "Go to wave pa_rameters", Execute = () => FocusPane(Pane.Parameters, true) },
                 new ViewCommand { Header = "Ne_xt pane", Gesture = "Ctrl+Tab", Execute = () => CyclePane(+1) },
                 new ViewCommand { Header = "Pre_vious pane", Gesture = "Ctrl+Shift+Tab", Execute = () => CyclePane(-1) },
@@ -113,7 +139,9 @@ namespace ReBuzz.Accessibility
                 copyCommand, pasteCommand, clearCommand, ViewCommand.Separator,
                 describeCommand, ViewCommand.Separator,
                 playFileCommand, upCommand, pathCommand, searchCommand, ViewCommand.Separator,
-            }.Concat(paneCommands).ToList();
+            }.Concat(paneCommands)
+             .Concat(new[] { ViewCommand.Separator, new ViewCommand { Header = "Wave_form editor", Children = editorCommands } })
+             .ToList();
 
             waveListCommands = new List<ViewCommand>
             {
@@ -177,6 +205,15 @@ namespace ReBuzz.Accessibility
             vm.LoadIntoSelectedWave(files);
         }
 
+        /// <summary>Undo / redo without losing the place in the waveform editor.</summary>
+        public void KeepEditorPosition(Action action)
+        {
+            if (waveformControl?.Editor != null)
+                waveformControl.Editor.KeepPosition(action);
+            else
+                action();
+        }
+
         public string DescribeSelectedWave() => SelectedSlot?.Describe() ?? "No wave selected.";
 
         // ------------------------------------------------------------------ setup
@@ -191,6 +228,7 @@ namespace ReBuzz.Accessibility
             layerGrid = Find<DataGrid>("layerGrid");
             tabs = LogicalDescendants(view).OfType<TabControl>().FirstOrDefault();
             parametersTab = tabs?.Items.OfType<TabItem>().FirstOrDefault(t => (t.Header as string) == "Parameters");
+            editorTab = tabs?.Items.OfType<TabItem>().FirstOrDefault(t => (t.Header as string) == "Editor");
 
             KeyboardNavigation.SetTabNavigation(view, KeyboardNavigationMode.Cycle);
             KeyboardNavigation.SetControlTabNavigation(view, KeyboardNavigationMode.None);   // Ctrl+Tab is ours (panes)
@@ -433,13 +471,14 @@ namespace ReBuzz.Accessibility
 
             if (Within(fileBrowser)) return Pane.Files;
             if (Within(layerGrid) || Within(layerButtons)) return Pane.Layers;
+            if (Within(waveformControl) || focused == editorTab) return Pane.Editor;
             if (Within(tabs)) return Pane.Parameters;
             return Pane.Waves;
         }
 
         public void CyclePane(int direction)
         {
-            var order = new[] { Pane.Waves, Pane.Files, Pane.Layers, Pane.Parameters };
+            var order = new[] { Pane.Waves, Pane.Files, Pane.Layers, Pane.Editor, Pane.Parameters };
             int i = Array.IndexOf(order, CurrentPane());
             for (int step = 1; step <= order.Length; step++)
             {
@@ -473,6 +512,16 @@ namespace ReBuzz.Accessibility
                         return false;
                     }
                     FocusLayerCell();
+                    return true;
+
+                case Pane.Editor:
+                    if (tabs == null || !tabs.IsEnabled || editorTab == null || waveformControl?.Editor == null)
+                    {
+                        if (explain) ScreenReader.Announce($"No waveform to edit. Wave {SelectedSlot?.NumberString} is empty.");
+                        return false;
+                    }
+                    tabs.SelectedItem = editorTab;
+                    view.Dispatcher.BeginInvoke(new Action(() => waveformControl.Editor.FocusEditor()), DispatcherPriority.Loaded);
                     return true;
 
                 case Pane.Parameters:
@@ -563,8 +612,10 @@ namespace ReBuzz.Accessibility
                 return;
             }
 
-            // Folder path: Ctrl+L or Alt+D, as in Explorer.
-            if (pathCommand.Matches(e) || (e.Key == Key.System && e.SystemKey == Key.D && mods == ModifierKeys.Alt))
+            bool inEditor = waveformControl != null && waveformControl.IsKeyboardFocusWithin;
+
+            // Folder path: Ctrl+L or Alt+D, as in Explorer (in the waveform editor Ctrl+L sets the loop).
+            if ((pathCommand.Matches(e) && !inEditor) || (e.Key == Key.System && e.SystemKey == Key.D && mods == ModifierKeys.Alt))
             {
                 if (pathCommand.CanExecute()) pathCommand.Execute();
                 e.Handled = true;
@@ -572,7 +623,8 @@ namespace ReBuzz.Accessibility
             }
 
             // Escape from anywhere returns to the wave list; text boxes, open drop-downs and cell editing keep their own Escape.
-            if (e.Key == Key.Escape && mods == ModifierKeys.None && !IsTextInput(e.OriginalSource) &&
+            // The waveform editor handles Escape itself (clear the selection first, then back to the waves).
+            if (e.Key == Key.Escape && mods == ModifierKeys.None && !IsTextInput(e.OriginalSource) && !inEditor &&
                 waves != null && !waves.IsKeyboardFocusWithin)
             {
                 if (layerGrid != null && layerGrid.IsKeyboardFocusWithin && FindAncestor<DataGridCell>(e.OriginalSource as DependencyObject)?.IsEditing == true)
@@ -582,9 +634,9 @@ namespace ReBuzz.Accessibility
                 return;
             }
 
-            // Undo in the lists (Ctrl+Z is left to the main window and the wave editor elsewhere).
+            // Undo in the lists and the waveform editor (the main window leaves Ctrl+Z to the wavetable view).
             if (e.Key == Key.Z && mods == ModifierKeys.Control &&
-                ((waves != null && waves.IsKeyboardFocusWithin) || (fileBrowser != null && fileBrowser.ListView.IsKeyboardFocusWithin)))
+                ((waves != null && waves.IsKeyboardFocusWithin) || (fileBrowser != null && fileBrowser.ListView.IsKeyboardFocusWithin) || inEditor))
             {
                 Global.Buzz.ExecuteCommand(BuzzCommand.Undo);
                 e.Handled = true;

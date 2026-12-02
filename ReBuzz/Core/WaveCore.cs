@@ -87,6 +87,11 @@ namespace ReBuzz.Core
             buzz.SongCore.WavetableCore.StopPlayingWave();
         }
 
+        public void PlaySegments(IMachine m, IReadOnlyList<(int Start, int End)> segments, int layer = -1)
+        {
+            buzz.SongCore.WavetableCore.PlayWaveSegments(this, segments, layer);
+        }
+
         internal void Invalidate()
         {
             if (WaveChanged != null)

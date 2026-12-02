@@ -40,6 +40,7 @@ namespace ReBuzz.Core
             public LoopType looptype;
             internal SoundFile sf;
             internal int layer;
+            internal Queue<(int Start, int End)> next;     // pieces to play after this one (PlaySegments)
         }
 
         public WavetableCore(ReBuzzCore bc)
@@ -270,6 +271,20 @@ namespace ReBuzz.Core
             }
         }
 
+        /// <summary>Plays pieces of a layer back to back, each exactly up to its end.</summary>
+        internal void PlayWaveSegments(WaveCore wave, IReadOnlyList<(int Start, int End)> segments, int layer)
+        {
+            if (segments == null || segments.Count == 0)
+                return;
+
+            lock (ReBuzzCore.AudioLock)
+            {
+                PlayWave(wave, segments[0].Start, segments[0].End, LoopType.None, layer);
+                if (PlayWaveData != null)
+                    PlayWaveData.next = new Queue<(int Start, int End)>(segments.Skip(1));
+            }
+        }
+
         public void PlayWave(string file)
         {
             lock (PlayWaveLock)
@@ -342,13 +357,38 @@ namespace ReBuzz.Core
                     else if (PlayWaveData.wave.Layers.Count > 0)
                     {
                         var layer = PlayWaveData.wave.Layers[PlayWaveData.layer];
+                        bool finished = false;
                         while (realTimeResampler.AvailableFrames() < sampleCount)
                         {
-                            layer.GetDataAsFloat(wavetableAudiobuffer, 0, 2, 0, PlayWaveData.postion, sampleCount);
-                            layer.GetDataAsFloat(wavetableAudiobuffer, 0 + 1, 2, 1, PlayWaveData.postion, sampleCount);
+                            // Read exactly up to the end of the piece (not a whole buffer past it), then go on with
+                            // the next piece if there is one (PlaySegments), else finish with silence.
+                            int count = sampleCount;
+                            if (PlayWaveData.end != -1)
+                            {
+                                int left = PlayWaveData.end - PlayWaveData.postion;
+                                if (left <= 0)
+                                {
+                                    if (PlayWaveData.next != null && PlayWaveData.next.Count > 0)
+                                    {
+                                        var piece = PlayWaveData.next.Dequeue();
+                                        PlayWaveData.postion = piece.Start;
+                                        PlayWaveData.end = piece.End;
+                                        continue;
+                                    }
 
-                            realTimeResampler.FillBuffer(wavetableAudiobuffer, sampleCount);
-                            PlayWaveData.postion += sampleCount;
+                                    Array.Clear(wavetableAudiobuffer, 0, Math.Min(wavetableAudiobuffer.Length, sampleCount * 2));
+                                    realTimeResampler.FillBuffer(wavetableAudiobuffer, sampleCount);
+                                    finished = true;
+                                    break;
+                                }
+                                count = Math.Min(count, left);
+                            }
+
+                            layer.GetDataAsFloat(wavetableAudiobuffer, 0, 2, 0, PlayWaveData.postion, count);
+                            layer.GetDataAsFloat(wavetableAudiobuffer, 0 + 1, 2, 1, PlayWaveData.postion, count);
+
+                            realTimeResampler.FillBuffer(wavetableAudiobuffer, count);
+                            PlayWaveData.postion += count;
                         }
                         realTimeResampler.GetSamples(buffer, offset, sampleCount);
 
@@ -357,7 +397,7 @@ namespace ReBuzz.Core
                             buffer[offset + i] *= vol;
                         }
 
-                        if (PlayWaveData.end != -1 && PlayWaveData.postion >= PlayWaveData.end)
+                        if (finished)
                             StopPlayingWave();
                         return true;
                     }

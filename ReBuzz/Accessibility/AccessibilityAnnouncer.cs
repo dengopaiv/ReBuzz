@@ -1,4 +1,4 @@
-using BuzzGUI.Common.Accessibility;
+﻿using BuzzGUI.Common.Accessibility;
 using BuzzGUI.Interfaces;
 using ReBuzz.Core;
 using System;
@@ -28,6 +28,8 @@ namespace ReBuzz.Accessibility
         // Tempo can be changed by dragging or by automation; only the settled value is spoken.
         readonly DispatcherTimer tempoTimer;
 
+        bool lastPlaying;
+
         public AccessibilityAnnouncer(ReBuzzCore buzz)
         {
             this.buzz = buzz;
@@ -42,6 +44,7 @@ namespace ReBuzz.Accessibility
                 ScreenReader.Announce($"{buzz.BPM} BPM, {buzz.TPB} ticks per beat");
             };
 
+            lastPlaying = buzz.Playing;
             buzz.PropertyChanged += Buzz_PropertyChanged;
             buzz.OpenSong += os => dispatcher.BeginInvoke(new Action(() =>
                 ScreenReader.Announce($"Opened {SongTitle()}, {Describe.Count(buzz.Song.Machines.Count, "machine")}", false)),
@@ -91,6 +94,10 @@ namespace ReBuzz.Accessibility
                         ScreenReader.Announce(Describe.View(buzz.ActiveView));
                     break;
                 case "Playing":
+                    // Only real changes: some edits stop and restart playback internally without changing it.
+                    if (buzz.Playing == lastPlaying)
+                        break;
+                    lastPlaying = buzz.Playing;
                     ScreenReader.Announce(buzz.Playing ? "Play" : "Stop");
                     break;
                 case "Recording":

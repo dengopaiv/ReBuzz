@@ -1,4 +1,4 @@
-﻿using BuzzGUI.Common;
+using BuzzGUI.Common;
 using BuzzGUI.Common.Accessibility;
 using BuzzGUI.Common.Settings;
 using BuzzGUI.Interfaces;
@@ -604,14 +604,20 @@ namespace ReBuzz
                             {
                                 bool can = WavetableVM.UndoCommand.CanExecute(null);
                                 if (can)
-                                    WavetableVM.UndoCommand.Execute(null);
+                                {
+                                    if (accessibleWavetable != null) accessibleWavetable.KeepEditorPosition(() => WavetableVM.UndoCommand.Execute(null));
+                                    else WavetableVM.UndoCommand.Execute(null);
+                                }
                                 ScreenReader.Announce(can ? "Undo. " + accessibleWavetable?.DescribeSelectedWave() : "Nothing to undo");
                             }
                             else if (cmd == BuzzCommand.Redo)
                             {
                                 bool can = WavetableVM.RedoCommand.CanExecute(null);
                                 if (can)
-                                    WavetableVM.RedoCommand.Execute(null);
+                                {
+                                    if (accessibleWavetable != null) accessibleWavetable.KeepEditorPosition(() => WavetableVM.RedoCommand.Execute(null));
+                                    else WavetableVM.RedoCommand.Execute(null);
+                                }
                                 ScreenReader.Announce(can ? "Redo. " + accessibleWavetable?.DescribeSelectedWave() : "Nothing to redo");
                             }
                         }
@@ -1512,23 +1518,38 @@ namespace ReBuzz
             return menus;
         }
 
-        /// <summary>The Wave menu: every wavetable action with its key (enabled in the wavetable view).</summary>
+        /// <summary>The Wave menu: every wavetable action with its key (enabled in the wavetable view),
+        /// including the waveform editor's commands and settings in submenus.</summary>
         MenuItemVM BuildWaveMenu(AccessibleWavetable wavetable)
         {
-            var children = new List<MenuItemVM>();
-            foreach (var c in wavetable.Commands)
+            waveMenuCheckables.Clear();
+            return new MenuItemVM { Text = "_Wave", Children = WaveMenuItems(wavetable.Commands) };
+        }
+
+        readonly List<(MenuItemVM Item, ViewCommand Command)> waveMenuCheckables = new();
+
+        List<MenuItemVM> WaveMenuItems(IEnumerable<ViewCommand> commands)
+        {
+            var items = new List<MenuItemVM>();
+            foreach (var c in commands)
             {
                 if (c.IsSeparator)
                 {
-                    children.Add(new MenuItemVM { IsSeparator = true });
+                    items.Add(new MenuItemVM { IsSeparator = true });
+                    continue;
+                }
+                if (c.Children != null)
+                {
+                    items.Add(new MenuItemVM { Text = c.Header, Children = WaveMenuItems(c.Children) });
                     continue;
                 }
 
                 var command = c;
-                children.Add(new MenuItemVM
+                var item = new MenuItemVM
                 {
                     Text = c.Header,
                     GestureText = c.Gesture,
+                    IsCheckable = c.IsChecked != null,
                     Command = new SimpleCommand
                     {
                         CanExecuteDelegate = _ => Buzz.ActiveView == BuzzView.WaveTableView && command.CanExecute(),
@@ -1536,11 +1557,24 @@ namespace ReBuzz
                         ExecuteDelegate = _ => Dispatcher.BeginInvoke(new Action(() =>
                         {
                             if (command.CanExecute()) command.Execute();
+                            UpdateWaveMenuChecks();
                         }), System.Windows.Threading.DispatcherPriority.Input)
                     }
-                });
+                };
+                if (c.IsChecked != null)
+                {
+                    item.IsChecked = c.IsChecked();
+                    waveMenuCheckables.Add((item, c));
+                }
+                items.Add(item);
             }
-            return new MenuItemVM { Text = "_Wave", Children = children };
+            return items;
+        }
+
+        void UpdateWaveMenuChecks()
+        {
+            foreach (var (item, command) in waveMenuCheckables)
+                item.IsChecked = command.IsChecked();
         }
 
         void UpdateMachineMenuChecks()
@@ -1584,7 +1618,7 @@ namespace ReBuzz
                 Buzz.Playing ? "playing" : "stopped"
             };
             if (Buzz.ActiveView == BuzzView.WaveTableView && accessibleWavetable != null)
-                parts.Insert(1, accessibleWavetable.DescribeSelectedWave());
+                parts.Insert(1, accessibleWavetable.DescribeSelectedWave().TrimEnd('.'));
             if (Buzz.Recording) parts.Add("recording");
             if (Buzz.Looping) parts.Add("looping");
             parts.Add($"{Buzz.BPM} BPM, {Buzz.TPB} ticks per beat");

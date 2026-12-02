@@ -58,56 +58,13 @@
                 <Canvas Name="TimelineCursor" Width="1" Height="20" Background="Black"></Canvas>
             </Canvas>
 
-            <ScrollViewer Style="{StaticResource WaveformElementStyle}" Grid.Row="1" Grid.ColumnSpan="4"  HorizontalScrollBarVisibility="Visible" VerticalScrollBarVisibility="Hidden" CanContentScroll="True" Name="sv">
+            <ScrollViewer Style="{StaticResource WaveformElementStyle}" Grid.Row="1" Grid.ColumnSpan="4"  HorizontalScrollBarVisibility="Visible" VerticalScrollBarVisibility="Hidden" CanContentScroll="True" Focusable="False" Name="sv">
                 <l:WaveformElement x:Name="waveformElement" Waveform="{Binding Waveform}" SnapsToDevicePixels="True" 
                     common:CommandBehavior.Event="SelectionChanged"
                     common:CommandBehavior.Command="{Binding SelectionChangedCommand}"
                     common:CommandBehavior.CommandParameter="{Binding ElementName=waveformElement, Path=Selection }">
                 </l:WaveformElement>
-                <ScrollViewer.ContextMenu>
-                    <ContextMenu Name="contextMenu" >
-                        <MenuItem Header="Volume">
-                            <MenuItem Header="Normalize" Command="{Binding Path=NormalizeEditCommand}" CommandParameter="{Binding ElementName=waveformElement, Path=WaveformSelectionTuple}"/>
-                            <MenuItem Header="Mute" Command="{Binding Path=MuteCommand}" CommandParameter="{Binding ElementName=waveformElement, Path=WaveformSelectionTuple}"/>
-                            <MenuItem Header="Gain" Command="{Binding Path=GainEditCommand}" CommandParameter="{Binding ElementName=waveformElement, Path=WaveformSelectionTuple}"/>
-                            <MenuItem Header="Fade">
-                                <MenuItem Header="Fade In Linear" Command="{Binding Path=FadeInLinearCommand}" CommandParameter="{Binding ElementName=waveformElement, Path=WaveformSelectionTuple}" />
-                                <MenuItem Header="Fade Out Linear" Command="{Binding Path=FadeOutLinearCommand}" CommandParameter="{Binding ElementName=waveformElement, Path=WaveformSelectionTuple}" />
-                            </MenuItem>
-                        </MenuItem>
-                        <MenuItem Header="Looping">
-                            <MenuItem Header="Set Loop" Command="{Binding Path=SetLoopCommand}" CommandParameter="{Binding ElementName=waveformElement, Path=WaveformSelectionTuple}"/>
-                            <MenuItem Header="Snap to zero crossings" Command="{Binding Path=SnapToZeroCrossingCommand}" CommandParameter="{Binding ElementName=waveformElement, Path=WaveformSelectionTuple}"/>
-                            <MenuItem Header="Select Loop" Command="{Binding Path=SelectLoopCommand}" CommandParameter="{Binding ElementName=waveformElement, Path=WaveformSelectionTuple}"/>
-                        </MenuItem>
-                        <MenuItem Header="Editing">
-                            <MenuItem Header="Delete" Command="{Binding Path=DeleteEditCommand}" CommandParameter="{Binding ElementName=waveformElement, Path=WaveformSelectionTuple}"/>
-                            <MenuItem Header="Trim" Command="{Binding Path=TrimEditCommand}" CommandParameter="{Binding ElementName=waveformElement, Path=WaveformSelectionTuple}"/>
-                            <MenuItem Header="SaveSelection" ToolTip="Saves selection to next available waveslot" Command="{Binding Path=SaveSelectionCommand}" CommandParameter="{Binding ElementName=waveformElement, Path=WaveformSelectionTuple}" />
-                            <MenuItem Header="Insert Silence" Command="{Binding Path=InsertSilenceCommand}" CommandParameter="{Binding ElementName=waveformElement, Path=WaveformSelectionTuple}"/>
-                        </MenuItem>
-                        <MenuItem Header="Reverse" Command="{Binding Path=ReverseEditCommand}" CommandParameter="{Binding ElementName=waveformElement, Path=WaveformSelectionTuple}"/>
-                        <MenuItem Header="Phase Invert" Command="{Binding Path=PhaseInvertCommand}" CommandParameter="{Binding ElementName=waveformElement, Path=WaveformSelectionTuple}"/>
-                        <MenuItem Header="DC Remove" Command="{Binding Path=DCRemoveCommand}" CommandParameter="{Binding ElementName=waveformElement, Path=WaveformSelectionTuple}"/>
-                        <MenuItem Header="Resample">
-                            <MenuItem Header="44100" Command="{Binding Path=Resample44100Command}" CommandParameter="{Binding ElementName=waveformElement, Path=WaveformSelectionTuple}"/>
-                            <MenuItem Header="48000" Command="{Binding Path=Resample48000Command}" CommandParameter="{Binding ElementName=waveformElement, Path=WaveformSelectionTuple}"/>
-                            <MenuItem Header="88200" Command="{Binding Path=Resample88200Command}" CommandParameter="{Binding ElementName=waveformElement, Path=WaveformSelectionTuple}"/>
-                            <MenuItem Header="96000" Command="{Binding Path=Resample96000Command}" CommandParameter="{Binding ElementName=waveformElement, Path=WaveformSelectionTuple}"/>
-                            <MenuItem Header="176400" Command="{Binding Path=Resample176400Command}" CommandParameter="{Binding ElementName=waveformElement, Path=WaveformSelectionTuple}"/>
-                            <MenuItem Header="192000" Command="{Binding Path=Resample192000Command}" CommandParameter="{Binding ElementName=waveformElement, Path=WaveformSelectionTuple}"/>
-                        </MenuItem>
-                        <MenuItem Header="Change">
-                            <MenuItem Header="Pitch..." Command="{Binding Path=ChangePitchCommand}" CommandParameter="{Binding ElementName=waveformElement, Path=WaveformSelectionTuple}"/>
-                            <MenuItem Header="Tempo..." Command="{Binding Path=ChangeTempoCommand}" CommandParameter="{Binding ElementName=waveformElement, Path=WaveformSelectionTuple}"/>
-                            <MenuItem Header="Rate..." Command="{Binding Path=ChangeRateCommand}" CommandParameter="{Binding ElementName=waveformElement, Path=WaveformSelectionTuple}"/>
-                        </MenuItem>
-                        <MenuItem Header="AI Noise Suppression..." Command="{Binding Path=AINoiseSuppressionCommand}" CommandParameter="{Binding ElementName=waveformElement, Path=WaveformSelectionTuple}"/>
-                        <MenuItem Header="Other">
-                            <MenuItem Header="Detect BPM..." Command="{Binding Path=DetectPBMCommand}" CommandParameter="{Binding ElementName=waveformElement, Path=WaveformSelectionTuple}"/>
-                        </MenuItem>
-                    </ContextMenu>
-                </ScrollViewer.ContextMenu>
+                <!-- The context menu is built in code from WaveformEditorAccessibility.Commands (every command with its key). -->
             </ScrollViewer>
 
             <Label Grid.Row="2" Grid.Column="0" Content="{Binding ElementName=waveformElement, Path=OffsetString}" HorizontalAlignment="Left"/>

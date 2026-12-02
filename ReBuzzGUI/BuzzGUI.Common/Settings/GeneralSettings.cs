@@ -9,6 +9,13 @@
 
     public enum PluginRescanStrategyType { WhenChanged, Always, Never };
     public enum AccessibleMachineViewMode { Automatic, Always, Never };
+
+    // Waveform editor (keyboard and screen reader use)
+    public enum WaveEditorUnit { Seconds, Milliseconds, Samples, BeatsAndTicks, HexOffset };
+    public enum WaveEditorSnippet { Off, Short, Medium, Long };
+    public enum WaveEditorHitSensitivity { Low, Medium, High };
+    public enum WaveEditorChopNames { SourceAndNumber, SourcePart, AskEachTime };
+    public enum WaveEditorAfterChop { SelectToNextHit, CursorAtEnd, KeepSelection };
     public class GeneralSettings : Settings
     {
         [BuzzSetting(true, Description = "Rename previous version to <songname>.backup when saving a song.")]
@@ -61,5 +68,20 @@
 
         [BuzzSetting(true, Description = "Speak status changes (view, play, stop, machines added, pattern cursor...) through the running screen reader.")]
         public bool ScreenReaderAnnouncements { get; internal set; }
+
+        [BuzzSetting(WaveEditorUnit.Seconds, Description = "Waveform editor: unit for spoken positions. Seconds, Milliseconds, Samples, BeatsAndTicks (at the song tempo) or HexOffset (0000-FFFE across the wave, as sample offset commands use).")]
+        public WaveEditorUnit WaveEditorPositionUnit { get; internal set; }
+
+        [BuzzSetting(WaveEditorSnippet.Off, Description = "Waveform editor: play a short piece of sound after every cursor move. Off, Short (50 ms), Medium (100 ms), Long (250 ms).")]
+        public WaveEditorSnippet WaveEditorSnippetWhenMoving { get; internal set; }
+
+        [BuzzSetting(WaveEditorHitSensitivity.Medium, Description = "Waveform editor: how easily a jump in loudness counts as a hit (Ctrl+Left/Right, Slice at hits). Use High for quiet or soft material.")]
+        public WaveEditorHitSensitivity WaveEditorHitSensitivity { get; internal set; }
+
+        [BuzzSetting(WaveEditorChopNames.SourceAndNumber, Description = "Waveform editor: names of chops saved to new waves. SourceAndNumber (\"amen 1\", \"amen 2\"), SourcePart (\"amen_part\") or AskEachTime.")]
+        public WaveEditorChopNames WaveEditorChopNames { get; internal set; }
+
+        [BuzzSetting(WaveEditorAfterChop.SelectToNextHit, Description = "Waveform editor: what happens after a chop is saved. SelectToNextHit (ready for the next chop), CursorAtEnd or KeepSelection.")]
+        public WaveEditorAfterChop WaveEditorAfterChop { get; internal set; }
     }
 }

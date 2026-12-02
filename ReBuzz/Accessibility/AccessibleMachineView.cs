@@ -1,4 +1,4 @@
-using BuzzGUI.Common.Accessibility;
+﻿using BuzzGUI.Common.Accessibility;
 using BuzzGUI.Interfaces;
 using ReBuzz.Core;
 using System;
@@ -14,61 +14,6 @@ using System.Windows.Input;
 
 namespace ReBuzz.Accessibility
 {
-    /// <summary>
-    /// One action of the machine list. The same table drives the Machine menu in the menu bar,
-    /// the context menus (Applications key / Shift+F10), the keyboard shortcuts and the buttons,
-    /// so they can never disagree.
-    /// </summary>
-    internal sealed class ViewCommand
-    {
-        public string Header { get; init; }               // menu text, with _ access key
-        public string Gesture { get; init; } = "";        // shown in menus, e.g. "Ctrl+Shift+N"
-        public Key Key { get; init; } = Key.None;
-        public ModifierKeys Modifiers { get; init; } = ModifierKeys.None;
-        public Action Execute { get; init; }
-        public Func<bool> CanExecute { get; init; } = () => true;
-        public Func<bool> IsChecked { get; init; }        // non-null: checkable item (mute, solo...)
-        public bool IsSeparator { get; init; }
-
-        public static ViewCommand Separator => new ViewCommand { IsSeparator = true };
-
-        public bool Matches(KeyEventArgs e) =>
-            Key != Key.None && (e.Key == Key ? true : e.Key == Key.System && e.SystemKey == Key) && Keyboard.Modifiers == Modifiers;
-
-        public static IEnumerable<Control> BuildMenuItems(IEnumerable<ViewCommand> commands)
-        {
-            foreach (var c in commands)
-            {
-                if (c.IsSeparator)
-                {
-                    yield return new Separator();
-                    continue;
-                }
-
-                var item = new MenuItem
-                {
-                    Header = c.Header,
-                    InputGestureText = c.Gesture,
-                    IsCheckable = c.IsChecked != null,
-                    IsEnabled = c.CanExecute(),
-                };
-                if (c.IsChecked != null)
-                    item.IsChecked = c.IsChecked();
-                if (!string.IsNullOrEmpty(c.Gesture))
-                    AutomationProperties.SetAcceleratorKey(item, c.Gesture);
-
-                var command = c;
-                item.Click += (s, e) =>
-                {
-                    // Run after the menu has closed and focus has returned to where it was.
-                    item.Dispatcher.BeginInvoke(new Action(() => { if (command.CanExecute()) command.Execute(); }),
-                        System.Windows.Threading.DispatcherPriority.Input);
-                };
-                yield return item;
-            }
-        }
-    }
-
     /// <summary>
     /// A screen reader friendly replacement for the graphical machine view.
     ///
@@ -390,19 +335,7 @@ namespace ReBuzz.Accessibility
             return b;
         }
 
-        internal static ContextMenu MakeContextMenu(IReadOnlyList<ViewCommand> commands)
-        {
-            var menu = new ContextMenu();
-            menu.Opened += (s, e) =>
-            {
-                // Rebuild so enabled and checked states match the current selection.
-                menu.Items.Clear();
-                foreach (var item in ViewCommand.BuildMenuItems(commands))
-                    menu.Items.Add(item);
-            };
-            menu.Items.Add(new MenuItem());   // placeholder so the menu can open; replaced in Opened
-            return menu;
-        }
+        internal static ContextMenu MakeContextMenu(IReadOnlyList<ViewCommand> commands) => ViewCommand.MakeContextMenu(commands);
 
         internal static void FocusSelectedItem(ListBox list)
         {

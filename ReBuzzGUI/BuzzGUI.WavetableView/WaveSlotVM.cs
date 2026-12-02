@@ -148,26 +148,26 @@ namespace BuzzGUI.WavetableView
                 CanExecuteDelegate = x => wave != null,
                 ExecuteDelegate = x =>
                 {
-                    // audio to the clipboard
-                    var ms = new MemoryStream();
-                    var il = wave.Layers[0]; //TODO rethink this, can we copy the selected layer ?
-                    il.SaveAsWAV(ms);
-
-                    //to add multiple items to the clipboard you must use a dataobject!
-                    IDataObject clips = new DataObject();
-                    clips.SetData(DataFormats.WaveAudio, ms); //external copy TODO: 32bit float doesn't work, need to convert to 24bit int (or 32bit int?)
-                    clips.SetData("BuzzWaveSlot", new WaveCommandHelpers.BuzzWaveSlot(wave.Index, WaveCommandHelpers.BackupLayersInSlot(wave.Layers))); //internal copy
-                    Clipboard.SetDataObject(clips, true);
+                    // The whole slot is kept for pasting in ReBuzz; the first layer goes to the clipboard as audio for other programs.
+                    WaveCommandHelpers.CopyToClipboard(wave.Layers[0],
+                        new WaveCommandHelpers.BuzzWaveSlot(wave.Index, WaveCommandHelpers.BackupLayersInSlot(wave.Layers)), null);
                     ScreenReader.Announce($"Wave {NumberString} copied.");
                 }
             };
 
             PasteCommand = new SimpleCommand
             {
-                CanExecuteDelegate = x => (Clipboard.ContainsAudio() || Clipboard.ContainsData("BuzzWaveSlot")),
+                CanExecuteDelegate = x => WaveCommandHelpers.CanPaste(),
                 ExecuteDelegate = x =>
                 {
-                    if (Do(new PasteAction(wt, index)) && wave != null)
+                    PasteAction paste;
+                    try { paste = new PasteAction(wt, index); }
+                    catch (Exception e)
+                    {
+                        ScreenReader.Announce(e is InvalidOperationException ? e.Message : "Could not paste: " + e.Message);
+                        return;
+                    }
+                    if (Do(paste) && wave != null)
                         ScreenReader.Announce($"{wave.Name} pasted into wave {NumberString}.");
                     else
                         ScreenReader.Announce("Nothing pasted.");

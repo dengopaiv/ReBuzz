@@ -27,37 +27,10 @@ namespace BuzzGUI.WavetableView.Actions
                 layersToBackup = WaveCommandHelpers.BackupLayersInSlot(wt.Wavetable.Waves[targetIndex].Layers);
             }
 
-            // if we have a WaveSlot in our clipboard
-            if (Clipboard.ContainsData("BuzzWaveSlot"))
-            {
-                WaveCommandHelpers.BuzzWaveSlot ws = Clipboard.GetData("BuzzWaveSlot") as WaveCommandHelpers.BuzzWaveSlot;
-                layersInClipboard = ws.Layers;
-
-                if (wt.Waves[ws.SourceSlotIndex].SelectedLayer != null)
-                {
-                    sourceLayerIndex = WaveCommandHelpers.GetLayerIndex(wt.Waves[ws.SourceSlotIndex].SelectedLayer.Layer); //must save this
-                }
-            }
-            // if we have a TemporaryWave in our clipboard, replace the whole slot with this one wave
-            else if (Clipboard.ContainsData("BuzzTemporaryWave"))
-            {
-                List<TemporaryWave> layersInClipboard = new List<TemporaryWave>();
-                layersInClipboard.Add(Clipboard.GetData("BuzzTemporaryWave") as TemporaryWave);
-            }
-            // if contains audio from windows clipboard
-            else if (Clipboard.ContainsAudio())
-            {
-                // get audio stream 
-                var ms = Clipboard.GetAudioStream();
-
-                var tw = new TemporaryWave(ms);
-
-                if (tw != null)
-                {
-                    List<TemporaryWave> layersInClipboard = new List<TemporaryWave>();
-                    layersInClipboard.Add(tw);
-                }
-            }
+            // A wave or layer copied in ReBuzz, else audio copied in another program (see WaveCommandHelpers.CopyToClipboard).
+            layersInClipboard = WaveCommandHelpers.LayersToPaste();
+            if (layersInClipboard == null || layersInClipboard.Count == 0)
+                throw new System.InvalidOperationException("Nothing to paste.");
         }
 
         protected override void DoAction()

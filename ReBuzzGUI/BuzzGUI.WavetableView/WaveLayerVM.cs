@@ -93,15 +93,8 @@ namespace BuzzGUI.WavetableView
                 CanExecuteDelegate = x => WaveSlot.Wave != null && layer != null,
                 ExecuteDelegate = x =>
                 {
-                    // audio to the clipboard
-                    var ms = new MemoryStream();
-                    layer.SaveAsWAV(ms);
-
-                    //to add multiple items to the clipboard you must use a dataobject!
-                    IDataObject clips = new DataObject();
-                    clips.SetData(DataFormats.WaveAudio, ms); //external copy TODO: 32bit float doesn't work, need to convert to 24bit int (or 32bit int?)
-                    clips.SetData("BuzzTemporaryWave", new TemporaryWave(WaveSlot.Wavetable.Wavetable.Waves[WaveSlot.Wave.Index].Layers[WaveCommandHelpers.GetLayerIndex(layer)])); //internal copy
-                    Clipboard.SetDataObject(clips, true);
+                    WaveCommandHelpers.CopyToClipboard(layer, null,
+                        new TemporaryWave(WaveSlot.Wavetable.Wavetable.Waves[WaveSlot.Wave.Index].Layers[WaveCommandHelpers.GetLayerIndex(layer)]));
                     ScreenReader.Announce("Layer copied.");
 
                     BuzzGUI.Common.Global.Buzz.DCWriteLine("CopyLayerCommand PRESSED");
@@ -110,24 +103,13 @@ namespace BuzzGUI.WavetableView
 
             PasteLayerCommand = new SimpleCommand
             {
-                CanExecuteDelegate = x => (Clipboard.ContainsAudio() || Clipboard.ContainsData("BuzzTemporaryWave")),
+                CanExecuteDelegate = x => WaveCommandHelpers.CanPaste(),
                 ExecuteDelegate = x =>
                 {
-                    TemporaryWave tw = null;
-
-                    // if we have a TemporaryWave in our clipboard
-                    if (Clipboard.ContainsData("BuzzTemporaryWave"))
-                    {
-                        tw = Clipboard.GetData("BuzzTemporaryWave") as TemporaryWave;
-                        BuzzGUI.Common.Global.Buzz.DCWriteLine("PasteLayerCommand INTERNAL");
-                    }
-                    // if contains audio from windows clipboard
-                    else if (Clipboard.ContainsAudio())
-                    {
-                        var ms = Clipboard.GetAudioStream();
-                        tw = new TemporaryWave(ms);
-                        BuzzGUI.Common.Global.Buzz.DCWriteLine("PasteLayerCommand CLIPBOARD");
-                    }
+                    // A layer (or the first layer of a wave) copied in ReBuzz, else audio from another program.
+                    TemporaryWave tw = WaveCommandHelpers.LayersToPaste()?.FirstOrDefault();
+                    if (tw == null)
+                        ScreenReader.Announce("Nothing to paste.");
 
                     if (tw != null)
                     {

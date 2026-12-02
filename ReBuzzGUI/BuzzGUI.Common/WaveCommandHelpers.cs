@@ -671,6 +671,65 @@ namespace BuzzGUI.Common
             }
         }
 
+        // ---- Copy and paste of waves and layers.
+        // .NET no longer reads ReBuzz's own classes back from the Windows clipboard (BinaryFormatter is gone), so the
+        // copied wave is kept here and the clipboard gets the audio (for other programs) and a marker saying that the
+        // copy came from this ReBuzz. Paste uses the kept copy while the marker is still on the clipboard.
+        const string ClipboardMarker = "ReBuzzWaveCopy";
+        static string copyId = "";
+        static BuzzWaveSlot copiedSlot;
+        static TemporaryWave copiedLayer;
+
+        /// <summary>Copies a whole wave slot (<paramref name="slot"/>) or one layer (<paramref name="layer"/>).
+        /// <paramref name="audio"/> goes to the clipboard as WAV for other programs.</summary>
+        public static void CopyToClipboard(IWaveformBase audio, BuzzWaveSlot slot, TemporaryWave layer)
+        {
+            copiedSlot = slot;
+            copiedLayer = layer;
+            copyId = Guid.NewGuid().ToString();
+
+            var clips = new System.Windows.DataObject();
+            try
+            {
+                var ms = new MemoryStream();
+                BuzzGUI.Common.InterfaceExtensions.WaveformBaseExtensions.SaveAsWAV(audio, ms);
+                ms.Position = 0;
+                clips.SetData(System.Windows.DataFormats.WaveAudio, ms);
+            }
+            catch { }
+            clips.SetData(ClipboardMarker, copyId);
+            try { System.Windows.Clipboard.SetDataObject(clips, true); } catch { }
+        }
+
+        static bool OurCopyIsOnClipboard()
+        {
+            try { return copyId.Length > 0 && System.Windows.Clipboard.GetData(ClipboardMarker) as string == copyId; }
+            catch { return false; }
+        }
+
+        public static bool CanPaste()
+        {
+            try { return OurCopyIsOnClipboard() || System.Windows.Clipboard.ContainsAudio(); }
+            catch { return false; }
+        }
+
+        /// <summary>The layers to paste: the wave or layer copied in ReBuzz, else audio from another program; null if nothing.</summary>
+        public static List<TemporaryWave> LayersToPaste()
+        {
+            if (OurCopyIsOnClipboard())
+            {
+                if (copiedSlot != null) return copiedSlot.Layers;
+                if (copiedLayer != null) return new List<TemporaryWave> { copiedLayer };
+            }
+            try
+            {
+                if (System.Windows.Clipboard.ContainsAudio())
+                    return new List<TemporaryWave> { new TemporaryWave(System.Windows.Clipboard.GetAudioStream()) };
+            }
+            catch { }
+            return null;
+        }
+
         [Serializable]
         public class BuzzWaveSlot
         {

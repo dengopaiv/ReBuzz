@@ -6,6 +6,9 @@ using System.ComponentModel;
 
 using System.Reactive.Linq;
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
@@ -912,6 +915,21 @@ namespace BuzzGUI.WaveformControl
 
         #region Cursor and Selection Related
 
+        /// <summary>Screen reader value of the editor (cursor and selection); set by WaveformEditorAccessibility.</summary>
+        public Func<string> AccessibleStatus { get; set; }
+
+        protected override AutomationPeer OnCreateAutomationPeer() => new WaveformElementAutomationPeer(this);
+
+        /// <summary>Scrolls so that the cursor is on screen (keyboard use).</summary>
+        public void BringCursorIntoView()
+        {
+            if (Waveform == null || ViewportWidth <= 0 || resolution <= 0)
+                return;
+            double x = (double)PlayCursor.OffsetSamples / resolution * sampleWidth;
+            if (x < scrollOffset.X || x > scrollOffset.X + ViewportWidth)
+                SetHorizontalOffset(x - ViewportWidth / 2);
+        }
+
         public Tuple<IWaveformBase, WaveformSelection> WaveformSelectionTuple
         {
             get { return Tuple.Create(Waveform, Selection); }
@@ -1029,5 +1047,24 @@ namespace BuzzGUI.WaveformControl
 
         #endregion
 
+    }
+
+    /// <summary>The waveform as one focusable control whose value is the cursor and selection.</summary>
+    public class WaveformElementAutomationPeer : FrameworkElementAutomationPeer, IValueProvider
+    {
+        public WaveformElementAutomationPeer(WaveformElement owner) : base(owner) { }
+
+        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Custom;
+        protected override string GetLocalizedControlTypeCore() => "waveform";
+        protected override string GetClassNameCore() => "WaveformElement";
+        protected override bool IsContentElementCore() => true;
+        protected override bool IsControlElementCore() => true;
+
+        public override object GetPattern(PatternInterface patternInterface) =>
+            patternInterface == PatternInterface.Value ? this : base.GetPattern(patternInterface);
+
+        bool IValueProvider.IsReadOnly => true;
+        string IValueProvider.Value => ((WaveformElement)Owner).AccessibleStatus?.Invoke() ?? "";
+        void IValueProvider.SetValue(string value) => throw new InvalidOperationException("The waveform position is changed with the keyboard.");
     }
 }

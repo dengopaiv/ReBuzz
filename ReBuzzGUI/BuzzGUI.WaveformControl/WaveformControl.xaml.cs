@@ -11,6 +11,9 @@ namespace BuzzGUI.WaveformControl
     {
         public ICommand ZoomInCommand { get; set; }
 
+        /// <summary>Keyboard and screen reader use of the editor.</summary>
+        public WaveformEditorAccessibility Editor { get; }
+
         public WaveformControl()
         {
             InitializeComponent();
@@ -39,21 +42,11 @@ namespace BuzzGUI.WaveformControl
 
             };
 
-            this.KeyDown += (sender, e) =>
-            {
-                if (e.Key == Key.Enter)
-                {
-                    var w = Global.Buzz.Song.Wavetable.Waves.FirstOrDefault(w => w.Layers.Contains(waveformElement.Waveform));
-                    if (w != null)
-                    {
-                        w.Play(null, waveformElement.Selection.StartSample, waveformElement.Selection.EndSample);
-                    }
-                }
-            };
-
             DataContextChanged += new DependencyPropertyChangedEventHandler(OnDataContextChanged);
 
-            NameScope.SetNameScope(contextMenu, NameScope.GetNameScope(this));
+            // Keyboard, speech and the context menu (Space plays the selection; Enter saves it as a new wave).
+            Editor = new WaveformEditorAccessibility(this, waveformElement);
+            waveformElement.ContextMenu = BuzzGUI.Common.Accessibility.ViewCommand.MakeContextMenu(Editor.Commands);
 
             ZoomInCommand = new SimpleCommand()
             {

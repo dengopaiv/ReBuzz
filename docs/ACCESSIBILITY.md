@@ -13,6 +13,7 @@ Windows UI Automation notifications, so no screen reader specific add-on is need
 | Pattern editor (F2) | Cursor movement is spoken: column, track, row and value. Typed values are read back. |
 | Sequence editor (F4) | Cursor movement is spoken: track, "bar 3, tick 32", and what is there ("pattern 00, 16 ticks", "00 continues", "break", "empty"). Placed patterns, breaks, cleared and inserted bars are read back. Works in both the vertical and horizontal layout, and in the sequence pane of the pattern view. |
 | Wavetable (F9) | Waves, files and layers have spoken names ("01 kick", "kick.wav, 43 KB", "Layer 1, root C 4, 0.25 seconds..."). Loading, clearing, copying and pasting are read back. Volume sliders speak dB. See [Wavetable](#wavetable). |
+| Waveform editor | Chopping and editing samples by keyboard: positions spoken in your unit, jumps between hits (drum attacks), Enter saves the selection as a new wave, Slice at hits. See [Waveform editor](#waveform-editor-chopping-and-editing-samples). |
 | Labels | Icon buttons get names from their tooltips (Play, Stop, Save...). Every box that has a label on screen ("Pattern:", "Beats:", "Wave:"...) gets that label as its name; tiny symbol buttons (+, C, X) get their tooltip. This runs for every view and for theme files. |
 | Status | View changes, play/stop/record/loop, BPM changes, machines added/removed, connections, mute/solo/bypass, song opened/saved, undo/redo. |
 
@@ -88,8 +89,9 @@ Shift+Enter used to switch to the sequence view; F4 does that.
 
 ## Wavetable
 
-F9 opens it with the keyboard in the wave list. Four panes: **Waves**, **Files**, **Layers** and
-**Parameters** (volume, loop mode, player machine). Wave numbers are hex, as in the pattern editor.
+F9 opens it with the keyboard in the wave list. Five panes: **Waves**, **Files**, **Layers**,
+**Editor** (the waveform editor, see below) and **Parameters** (volume, loop mode, player machine).
+Wave numbers are hex, as in the pattern editor.
 
 | Key | Action |
 |---|---|
@@ -127,6 +129,64 @@ The layer grid reads each cell with its column ("Loop end 11025"); F2 edits a ce
 The clickable path bar above the file list is not in the Tab order (use Left and Ctrl+L instead).
 Play layer, Stop layer and Add layer are disabled: ReBuzz has not implemented them yet.
 
+## Waveform editor (chopping and editing samples)
+
+In the wavetable, Ctrl+Tab to the **Editor** pane (or Wave menu, Go to waveform editor). It works
+with a cursor and a selection moved by keys, and **hits**: the attacks of drums and notes, found
+automatically. Chopping a loop is: Ctrl+Shift+Right (select to the next hit), listen with Space,
+Enter (save as a new wave). After Enter the next piece is already selected, so Enter, Enter, Enter
+chops a whole loop. Or use Slice at hits (Ctrl+Shift+Enter) for everything at once.
+
+All commands are in the Applications key menu and in the Wave menu (Waveform editor), with their keys.
+Only arrows, Home/End, Page Up/Down, Space, Enter, Delete and Escape work without Ctrl; no single letters
+and no symbol keys are used, so every key is the same on every keyboard layout.
+
+| Key | Action |
+|---|---|
+| Left / Right | Move the cursor one step (positions are spoken) |
+| Up / Down | Larger / smaller step ("Step 10 milliseconds") |
+| Page Up / Page Down | Ten steps |
+| Home / End | Start / end of the wave |
+| Ctrl+Left / Ctrl+Right | Previous / next hit ("0.25, hit 3 of 12") |
+| Shift + any of the above | Select instead of moving ("0.5, selected 0.25") |
+| Ctrl+Home / Ctrl+End | Go to the selection start / end; Shift+arrows then move that edge |
+| Ctrl+A | Select all |
+| Escape | Clear the selection; with nothing selected, back to the wave list |
+| Space / Shift+Space | Play the selection (or from the cursor) / stop |
+| Ctrl+J / Ctrl+K | Play the second before / after the cursor |
+| Ctrl+Shift+Space | Preview the loop seam: the end of the loop straight into its start |
+| Enter | Save the selection (or cursor to next hit) as a new wave in the next free slot |
+| Ctrl+Shift+Enter | Slice at hits: every hit-to-hit piece of the selection (or wave) to its own new wave |
+| Ctrl+I | Speak cursor, selection, wave length, number of hits and step |
+| Ctrl+Shift+P | Speak peak and average level of the selection (or wave), and clipping |
+| Delete | Delete the selection |
+| Ctrl+T | Trim to the selection |
+| Ctrl+M | Silence the selection |
+| Ctrl+R | Reverse the selection |
+| Ctrl+Shift+N | Normalize the selection ("Peak now 0.0 dB") |
+| Ctrl+G | Gain... |
+| Ctrl+Shift+I / Ctrl+Shift+O | Fade in / fade out |
+| Ctrl+L / Ctrl+Shift+L | Set the loop to the selection / select the loop |
+| Ctrl+0 | Snap the selection to zero crossings |
+| Ctrl+Z / Ctrl+Y | Undo / redo (the cursor and selection stay where they were) |
+
+The menu also has insert silence, phase invert, DC removal, resample, pitch, tempo, rate, noise
+suppression and BPM detection (these open the existing dialogs).
+
+Choices (Wave menu, Waveform editor, Editor settings; also in Preferences):
+
+| Setting | Choices |
+|---|---|
+| Speak positions in | Seconds, Milliseconds, Samples, Beats and ticks (song tempo), Hex offset (0000-FFFE across the wave, as sample offset commands use) |
+| Snippet when moving | Off, or play 50, 100 or 250 ms from the cursor after every move |
+| Hit sensitivity | Low (main hits only), Medium, High (also ghost notes and hi-hats) |
+| Chop names | Source and number ("amen 1", "amen 2"), Source_part, Ask each time |
+| After a chop | Select up to the next hit, Cursor at the end, Keep the selection |
+
+Copy and paste of waves (Ctrl+C / Ctrl+V in the wave list) work again: .NET no longer reads ReBuzz's
+own wave format back from the Windows clipboard, so ReBuzz keeps the copied wave itself (the clipboard
+still gets the audio for other programs).
+
 ## Settings (Preferences, General)
 
 | Setting | Default | Meaning |
@@ -134,6 +194,7 @@ Play layer, Stop layer and Add layer are disabled: ReBuzz has not implemented th
 | AccessibleMachineView | Automatic | Automatic = machine list when Windows reports a running screen reader. Always / Never to force. |
 | ScreenReaderAnnouncements | true | Spoken status messages on/off. |
 | AllowNetworkAccess | **false** | ReBuzz makes no network connections unless enabled (update check, machine database download, online machine search). |
+| WaveEditorPositionUnit, WaveEditorSnippetWhenMoving, WaveEditorHitSensitivity, WaveEditorChopNames, WaveEditorAfterChop | Seconds, Off, Medium, SourceAndNumber, SelectToNextHit | Waveform editor choices, see above. |
 
 ## Building (x64 only)
 
@@ -167,8 +228,12 @@ Code:
 - `ReBuzzGUI/BuzzGUI.Common/Accessibility/AutomationNaming.cs`: names icon-only controls in theme XAML.
 - `ReBuzz/Accessibility/`: announcer, machine list view, chooser dialog, wavetable support (`AccessibleWavetable.cs` fixes up the theme's wavetable view at runtime).
 - `ModernPatternEditor/ModernPatternEditor.NET/PatternCursorSpeech.cs`: pattern editor speech.
+- `ReBuzzGUI/BuzzGUI.WaveformControl/WaveformEditorAccessibility.cs`: waveform editor keys, speech, chopping and its command table.
+- `ReBuzzGUI/BuzzGUI.Common/WaveAnalysis.cs`: hit detection and levels (unit tests in `ReBuzzTests/WaveAnalysisTests.cs`).
+- `ReBuzzGUI/BuzzGUI.Common/Accessibility/ViewCommand.cs`: the command table behind menus, context menus and keys.
 
 ## Not yet accessible
 
-- The waveform editor in the wavetable (selecting and editing samples), envelope editors, the graphical parameter window and most plugin GUIs.
+- Envelope editors, the graphical parameter window and most plugin GUIs.
+- The dialogs some waveform edits open (gain, pitch, tempo, rate, noise suppression) are ReBuzz's own and not yet checked with a screen reader.
 - Copy/paste of machines in the machine list.
