@@ -1,4 +1,4 @@
-using BuzzGUI.Common.Accessibility;
+#nullable disable
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -7,13 +7,13 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 
-namespace ReBuzz.Accessibility
+namespace BuzzGUI.Common.Accessibility
 {
     /// <summary>
     /// A small searchable list dialog: type to filter, arrows to move, Enter to choose, Escape to cancel.
     /// Used for "New machine", "Connect to" and similar choices.
     /// </summary>
-    internal sealed class ChooserWindow : Window
+    public sealed class ChooserWindow : Window
     {
         public sealed class Choice
         {

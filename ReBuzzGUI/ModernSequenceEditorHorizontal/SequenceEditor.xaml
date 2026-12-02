@@ -86,6 +86,7 @@
           <MenuItem Header="_Delete Bar" InputGestureText="Shift+Backspace" Command="{Binding DeleteBarCommand}"/>
           <Separator/>
           <MenuItem Header="_Edit Pattern" InputGestureText="Enter" Command="{Binding EditPatternCommand}"/>
+          <MenuItem Header="Edit En_velopes" InputGestureText="Enter" Command="{Binding EditEnvelopesCommand}"/>
           <MenuItem Header="Mu_te Track" InputGestureText="Ctrl+M" Command="{Binding MuteTrackCommand}"/>
           <MenuItem Header="_Solo Track" InputGestureText="Ctrl+L" Command="{Binding SoloTrackCommand}"/>
           <Separator/>

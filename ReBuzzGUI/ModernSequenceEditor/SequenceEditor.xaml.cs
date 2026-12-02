@@ -434,6 +434,7 @@ namespace WDE.ModernSequenceEditor
         public ICommand InsertBarCommand { get; private set; }
         public ICommand DeleteBarCommand { get; private set; }
         public ICommand EditPatternCommand { get; private set; }
+        public ICommand EditEnvelopesCommand { get; private set; }
         public ICommand MuteTrackCommand { get; private set; }
         public ICommand SoloTrackCommand { get; private set; }
 
@@ -510,7 +511,12 @@ namespace WDE.ModernSequenceEditor
             EditPatternCommand = new SimpleCommand
             {
                 CanExecuteDelegate = x => SelectedSequence != null && SelectPatternCommand.CanExecute(null),
-                ExecuteDelegate = x => SelectPatternCommand.Execute(null)
+                ExecuteDelegate = x => SelectPatternCommand.Execute(false)   // false: always the pattern editor
+            };
+            EditEnvelopesCommand = new SimpleCommand
+            {
+                CanExecuteDelegate = x => BuzzGUI.Common.Accessibility.PatternEnvelopeEditing.CanEdit(CursorPattern),
+                ExecuteDelegate = x => BuzzGUI.Common.Accessibility.PatternEnvelopeEditing.TryEdit(CursorPattern)
             };
             MuteTrackCommand = new SimpleCommand
             {
@@ -1213,6 +1219,10 @@ namespace WDE.ModernSequenceEditor
                 CanExecuteDelegate = x => SelectedSequence != null,
                 ExecuteDelegate = noswitch =>
                 {
+                    // Envelope Block patterns are envelopes, not rows: Enter opens their envelope editor.
+                    if (noswitch == null && BuzzGUI.Common.Accessibility.PatternEnvelopeEditing.TryEdit(CursorPattern))
+                        return;
+
                     //Don't change the pattern editor if the setting is turned off
                     if (Settings.AutoSelectPattern)
                     {

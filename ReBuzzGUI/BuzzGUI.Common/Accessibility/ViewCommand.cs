@@ -20,6 +20,7 @@ namespace BuzzGUI.Common.Accessibility
         public Func<bool> CanExecute { get; init; } = () => true;
         public Func<bool>? IsChecked { get; init; }          // non-null: checkable item (mute, solo, a choice...)
         public bool IsSeparator { get; init; }
+        public bool IsHiddenFromMenu { get; init; }          // a second key for a command already in the menu
         public IReadOnlyList<ViewCommand>? Children { get; init; }   // non-null: submenu
 
         public static ViewCommand Separator => new ViewCommand { IsSeparator = true };
@@ -71,6 +72,9 @@ namespace BuzzGUI.Common.Accessibility
                     yield return new Separator();
                     continue;
                 }
+
+                if (c.IsHiddenFromMenu)
+                    continue;
 
                 var item = new MenuItem { Header = c.Header };
 

@@ -1,5 +1,6 @@
 ﻿using Buzz.MachineInterface;
 using BuzzGUI.Common;
+using BuzzGUI.Common.Accessibility;
 using BuzzGUI.Interfaces;
 using ModernSequenceEditor.Interfaces;
 using System;
@@ -16,7 +17,7 @@ using Wintellect.PowerCollections;
 namespace EnvelopeBlock
 {
     [MachineDecl(Name = "Envelope Block", ShortName = "EnvBlock", Author = "WDE", MaxTracks = 1)]
-    public class EnvelopeBlockMachine : IBuzzMachine, INotifyPropertyChanged, IModernSequencerMachineInterface
+    public class EnvelopeBlockMachine : IBuzzMachine, INotifyPropertyChanged, IModernSequencerMachineInterface, IPatternEnvelopeEditor
     {
         public static int MAX_ENVELOPE_BOX_PATTERNS = 100;
         public static int MAX_ENVELOPE_BOX_PARAMS = 6;
@@ -441,10 +442,14 @@ namespace EnvelopeBlock
             }
         }
 
-        private void SetParameterValue(IParameter par, int track, double val, bool toLog)
+        /// <summary>
+        /// The value an envelope value (0..1) sends to the parameter: scaled to its range, optionally made
+        /// logarithmic, and turned into a Buzz note for note parameters.
+        /// </summary>
+        internal int TargetParameterValue(IParameter par, double val, bool toLog)
         {
-            int parVal = (int)(((double)par.MaxValue - (double)par.MinValue) * val + (double)par.MinValue);
-            
+            int parVal = GetParamValueFromDouble(par, val);
+
             if (toLog)
             {
                 parVal = (int)LinToLog(par.MinValue, par.MaxValue, par.MinValue, par.MaxValue, parVal);
@@ -461,6 +466,12 @@ namespace EnvelopeBlock
                     parVal = Note.Max;
                 }
             }
+            return parVal;
+        }
+
+        private void SetParameterValue(IParameter par, int track, double val, bool toLog)
+        {
+            int parVal = TargetParameterValue(par, val, toLog);
 
             int do_not_record_flag = 1 << 16;
             track |= do_not_record_flag;            // Don't record
@@ -711,7 +722,7 @@ namespace EnvelopeBlock
             return ret;
         }
 
-        private int GetPatternIndexOrCreate(IPattern pat)
+        internal int GetPatternIndexOrCreate(IPattern pat)
         {
             int ret = -1;
             int i;
@@ -823,7 +834,8 @@ namespace EnvelopeBlock
             double min = par.MinValue;
             double max = par.MaxValue;
 
-            return (int)(min + (max - min) * value);
+            // The tiny tolerance keeps exact steps (k / range) from landing one below because of rounding.
+            return (int)Math.Floor(min + (max - min) * value + 1e-9);
         }
 
         internal double GetParamValueFromInt(IParameter par, int value)
@@ -850,6 +862,26 @@ namespace EnvelopeBlock
             }
 
             return ret;
+        }
+
+        // ------------------------------------------------------------------ keyboard and screen reader editor
+
+        /// <summary>Undo history of the keyboard envelope editor, kept while the machine exists.</summary>
+        internal EditHistory AccessibleHistory { get; } = new EditHistory();
+
+        public bool CanEditEnvelopes(IPattern pattern) => pattern != null && pattern.Machine == host.Machine;
+
+        public void EditEnvelopes(IPattern pattern) => EnvelopeEditorWindow.Open(this, pattern);
+
+        /// <summary>Redraws the pattern's envelopes in the sequence editors and refreshes their menus after a change made elsewhere.</summary>
+        internal void EnvelopesChanged(int patternIndex)
+        {
+            if (patternIndex < 0 || MachineState.Patterns[patternIndex] == null)
+                return;
+            UpdatePatternSplines(patternIndex);
+            NotifyBuzzDataChanged();
+            RaisePropertyReDrawCanvas(patternIndex);
+            RaisePropertyUpdateAllMenus();
         }
 
         public Canvas PrepareCanvasForSequencer(IPattern pat, SequencerLayout layout, double tickHeight, int time, double width, double height)
@@ -1269,6 +1301,18 @@ namespace EnvelopeBlock
 
         public EnvelopeMachineGUI()
         {
+            // The envelopes are drawn in the sequence editor. This window opens the keyboard and screen reader editor.
+            var button = new Button { Content = "_Edit envelopes...", Margin = new Thickness(8), Padding = new Thickness(8, 2, 8, 2), HorizontalAlignment = HorizontalAlignment.Left };
+            System.Windows.Automation.AutomationProperties.SetHelpText(button,
+                "Opens the envelope editor: patterns, their six envelope slots and the points of each envelope. Enter on an Envelope Block pattern in the sequence editor opens it too.");
+            button.Click += (s, e) =>
+            {
+                if (envelopeBlockMachine == null || machine == null)
+                    return;
+                var pattern = machine.Patterns.FirstOrDefault();
+                EnvelopeEditorWindow.Open(envelopeBlockMachine, pattern);
+            };
+            Content = button;
         }
     }
 

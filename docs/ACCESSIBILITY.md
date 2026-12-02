@@ -13,6 +13,7 @@ Windows UI Automation notifications, so no screen reader specific add-on is need
 | Pattern editor (F2) | Cursor movement is spoken: column, track, row and value. Typed values are read back. |
 | Sequence editor (F4) | Cursor movement is spoken: track, "bar 3, tick 32", and what is there ("pattern 00, 16 ticks", "00 continues", "break", "empty"). Placed patterns, breaks, cleared and inserted bars are read back. Works in both the vertical and horizontal layout, and in the sequence pane of the pattern view. |
 | Wavetable (F9) | Waves, files and layers have spoken names ("01 kick", "kick.wav, 43 KB", "Layer 1, root C 4, 0.25 seconds..."). Loading, clearing, copying and pasting are read back. Volume sliders speak dB. See [Wavetable](#wavetable). |
+| Envelope editor | Envelope Block automation: assign a parameter to a slot, then add, move and shape points by keys; values spoken as the parameter shows them ("1.2 kHz"), times as "beat 2, tick 3". See [Envelope editor](#envelope-editor-envelope-block). |
 | Waveform editor | Chopping and editing samples by keyboard: positions spoken in your unit, jumps between hits (drum attacks), Enter saves the selection as a new wave, Slice at hits. See [Waveform editor](#waveform-editor-chopping-and-editing-samples). |
 | Labels | Icon buttons get names from their tooltips (Play, Stop, Save...). Every box that has a label on screen ("Pattern:", "Beats:", "Wave:"...) gets that label as its name; tiny symbol buttons (+, C, X) get their tooltip. This runs for every view and for theme files. |
 | Status | View changes, play/stop/record/loop, BPM changes, machines added/removed, connections, mute/solo/bypass, song opened/saved, undo/redo. |
@@ -80,12 +81,63 @@ current position.
 | Backspace | Clear the bar before the cursor |
 | **Shift+Enter** / **Shift+Backspace** | Insert / delete a bar in this track (Insert and Delete also work) |
 | Ctrl+I / Ctrl+D | Insert / delete a bar in all tracks |
-| Enter | Edit the pattern under the cursor |
+| Enter | Edit the pattern under the cursor (an Envelope Block pattern opens the [envelope editor](#envelope-editor-envelope-block); "Edit Pattern" in the menu still opens the pattern editor) |
 | Ctrl+M / Ctrl+L | Mute / solo the track |
 | **Applications key**, Shift+F10, Ctrl+Enter | Menu with every action and its key: Place Pattern (lists the track's patterns with their keys), Add Track, Delete Track, Set Start / End, time signature, copy and paste... |
 | Tab | Editor, Add track, Steps, Zoom, Patterns list, and back to the editor |
 
 Shift+Enter used to switch to the sequence view; F4 does that.
+
+## Envelope editor (Envelope Block)
+
+Envelope Block automates parameters of other machines with envelopes drawn over its patterns in the
+sequence editor. Each pattern has six envelope **slots**; each slot drives one parameter (of one track).
+The keyboard editor is a window of its own. It opens with:
+
+- **Enter** on an Envelope Block pattern in the sequence editor (or "Edit Envelopes" in its menu),
+- the **Edit envelopes...** button in the machine's own window.
+
+The window has three panes, **Patterns**, **Envelope slots** and **Points**; **Ctrl+Tab** /
+Ctrl+Shift+Tab switch between them. The menu bar (Pattern, Slot, Point) and the Applications key in each
+pane list every action with its key. Changes show at once in the envelopes drawn in the sequence editor,
+and mouse changes there show up here. **Ctrl+Z** / **Ctrl+Y** undo and redo every change made in this
+window (points, assignments, settings, copies). **Escape** goes from the points back to the slots, and
+from the slots or patterns closes the window.
+
+Slots ("Slot 1, Filter, Cutoff, track 0, 5 points"; "Slot 2, unassigned"):
+
+| Key / menu | Action |
+|---|---|
+| Enter | Edit the points; on an empty slot: assign a parameter (searchable list of every machine's parameters) |
+| Slot menu | Assign parameter, Choose track (track parameters of machines with several tracks), Enabled (plays), Curves (smooth instead of straight lines), Logarithmic values, Shown in the sequence editor, Reset points, Unassign, Freeze / Unfreeze all points |
+| Ctrl+Shift+Space | Unfreeze all points of the slot |
+| Ctrl+I | Speak the slot's settings |
+
+Pattern menu: disable the pattern's envelopes, copy assignments or everything from another pattern, show
+or hide all envelopes in the sequence editor, mouse snapping to tick or beat.
+
+Points. Times are counted from the pattern start, beats from 1 ("beat 2, tick 3"); values are spoken the
+way the parameter describes them. The first point is at the start and the last at the end of the pattern;
+they can't be moved in time or deleted.
+
+| Key | Action |
+|---|---|
+| Left / Right, Home / End | Previous / next, first / last point |
+| Up / Down | Change the value by a step (about 1%; a small step at least goes to the next spoken value) |
+| Shift+Up / Shift+Down | Smallest step |
+| Page Up / Page Down | Big step (10%) |
+| Ctrl+Up / Ctrl+Down | Maximum / minimum |
+| Shift+Left / Shift+Right | Move the point a tick earlier / later (it can't pass its neighbours) |
+| Ctrl+Shift+Left / Right | Move the point a beat |
+| Enter | Type the time (ticks from the start, or beat:tick such as 2:3) and the value (the parameter's number; 0x or $ for hexadecimal) |
+| Shift+Enter | Add a point halfway to the next one, on a tick, with the value the line already has there |
+| Delete, Shift+Backspace | Delete the point |
+| Ctrl+Space | Freeze / unfreeze the point |
+| Ctrl+Shift+Space | Unfreeze all points |
+| Ctrl+I | Everything about the point, with the exact time in ticks and seconds |
+
+**Frozen points**: Envelope Block loads points frozen (locked) unless "Start unfreezed" is on in its
+settings. A frozen point is spoken as "frozen", and changing it says so and names the keys that unfreeze it.
 
 ## Wavetable
 
@@ -226,14 +278,17 @@ Code:
 - `ReBuzzGUI/BuzzGUI.Common/Accessibility/ScreenReader.cs`: `ScreenReader.Announce(text)`, usable from any GUI project.
 - `ReBuzzGUI/BuzzGUI.Common/Accessibility/DescribedSlider.cs`: slider that tells the screen reader a text value.
 - `ReBuzzGUI/BuzzGUI.Common/Accessibility/AutomationNaming.cs`: names icon-only controls in theme XAML.
-- `ReBuzz/Accessibility/`: announcer, machine list view, chooser dialog, wavetable support (`AccessibleWavetable.cs` fixes up the theme's wavetable view at runtime).
+- `ReBuzz/Accessibility/`: announcer, machine list view, wavetable support (`AccessibleWavetable.cs` fixes up the theme's wavetable view at runtime).
 - `ModernPatternEditor/ModernPatternEditor.NET/PatternCursorSpeech.cs`: pattern editor speech.
 - `ReBuzzGUI/BuzzGUI.WaveformControl/WaveformEditorAccessibility.cs`: waveform editor keys, speech, chopping and its command table.
 - `ReBuzzGUI/BuzzGUI.Common/WaveAnalysis.cs`: hit detection and levels (unit tests in `ReBuzzTests/WaveAnalysisTests.cs`).
 - `ReBuzzGUI/BuzzGUI.Common/Accessibility/ViewCommand.cs`: the command table behind menus, context menus and keys.
+- `ReBuzzGUI/BuzzGUI.Common/Accessibility/EnvelopePointEditor.cs` (keys and speech for any envelope, with undo; unit tests in `ReBuzzTests/EnvelopePointEditorTests.cs`), `EnvelopeEditorElement.cs` (the focusable, drawn editor), `PatternEnvelopeEditing.cs` (lets a machine take over Enter in the sequence editors), `ChooserWindow.cs` (searchable list dialog), `TextPrompt.cs`.
+- `Machines/EnvelopeBlock/Accessibility/`: the Envelope Block window and the adapter between its slots and the shared editor.
 
 ## Not yet accessible
 
-- Envelope editors, the graphical parameter window and most plugin GUIs.
+- The wave envelope in the wavetable and Audio Block's volume and pan envelopes (Envelope Block's are accessible).
+- The graphical parameter window and most plugin GUIs.
 - The dialogs some waveform edits open (gain, pitch, tempo, rate, noise suppression) are ReBuzz's own and not yet checked with a screen reader.
 - Copy/paste of machines in the machine list.
