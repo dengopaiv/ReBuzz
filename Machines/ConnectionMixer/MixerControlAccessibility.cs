@@ -41,6 +41,7 @@ namespace WDE.ConnectionMixer
                 KeyboardNavigation.SetTabNavigation(m, KeyboardNavigationMode.None);
             }
             PreviewKeyDown += Strip_PreviewKeyDown;
+            PreviewKeyUp += Strip_PreviewKeyUp;
 
             // Names change with the connection, the chosen parameters and the strip's place: refresh them when the
             // keyboard comes into the strip, before the screen reader asks.
@@ -99,16 +100,32 @@ namespace WDE.ConnectionMixer
             }
         }
 
+        bool menuKeyDown;
+
+        static Key RealKey(KeyEventArgs e) => e.Key == Key.System ? e.SystemKey : e.Key;
+
+        // Shift+F10 and the Applications key open the menu when they are released, as WPF's own context menus do:
+        // Windows opens the window's system menu for an F10 key-up nobody handled.
         void Strip_PreviewKeyDown(object sender, KeyEventArgs e)
         {
-            bool menuKey = (e.Key == Key.Apps && Keyboard.Modifiers == ModifierKeys.None)
-                || ((e.Key == Key.System ? e.SystemKey : e.Key) == Key.F10 && Keyboard.Modifiers == ModifierKeys.Shift);
-            if (!menuKey || Keyboard.FocusedElement is not UIElement target) return;
+            bool menuKey = (RealKey(e) == Key.Apps && Keyboard.Modifiers == ModifierKeys.None)
+                || (RealKey(e) == Key.F10 && Keyboard.Modifiers == ModifierKeys.Shift);
+            if (!menuKey) return;
+            menuKeyDown = true;
+            e.Handled = true;
+        }
+
+        void Strip_PreviewKeyUp(object sender, KeyEventArgs e)
+        {
+            var key = RealKey(e);
+            if (!menuKeyDown || (key != Key.F10 && key != Key.Apps)) return;
+            menuKeyDown = false;
+            e.Handled = true;           // Shift may already be up: the F10 key-up is still ours
+            if (Keyboard.FocusedElement is not UIElement target) return;
             var menu = mConnection;
             for (int i = 0; i < ConnectionMixer.NUM_PARAMS; i++)
                 if (ReferenceEquals(target, ParamSliders[i]) && ParamMenus[i] != null) menu = ParamMenus[i];
             if (menu.Items.Count == 0 || menu.Items[0] is not MenuItem top || !top.IsEnabled) return;
-            e.Handled = true;
             RefreshAccessibleNames();
             OpenAsContextMenu(top, target);
         }

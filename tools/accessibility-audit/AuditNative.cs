@@ -120,8 +120,11 @@ public static class AuditNative
         try
         {
             SetMods(ctrl, shift);
-            PostMessage(hwnd, 0x100, (IntPtr)vk, (IntPtr)1);
-            PostMessage(hwnd, 0x101, (IntPtr)vk, unchecked((IntPtr)(int)0xC0000001));
+            // F10 and Alt arrive as system keys (WM_SYSKEYDOWN / WM_SYSKEYUP), as from a real keyboard: an unhandled
+            // F10 key-up opens the window's system menu.
+            bool sys = vk == 0x79 || vk == 0x12;
+            PostMessage(hwnd, sys ? 0x104u : 0x100u, (IntPtr)vk, (IntPtr)1);
+            PostMessage(hwnd, sys ? 0x105u : 0x101u, (IntPtr)vk, unchecked((IntPtr)(int)0xC0000001));
             Thread.Sleep(Math.Max(holdMs, 60));
         }
         finally

@@ -11,6 +11,7 @@ function PopupItem([string]$like) {
     return $null
 }
 function PopupNames { $all = @(); foreach ($w in $N::ProcessWindows($script:main)) { if ($N::TextOf($w) -ne '') { continue }; $el = [System.Windows.Automation.AutomationElement]::FromHandle($w); $m = $el.FindFirst($TS::Descendants, (Cond $AE::ControlTypeProperty $CT::Menu)); if ($m) { $all += "[$($m.Current.Name)] " + (($m.FindAll($TS::Children, (Cond $AE::ControlTypeProperty $CT::MenuItem)) | % { $_.Current.Name }) -join ', ') } }; return $all -join ' || ' }
+function SystemMenuOpen { foreach ($w in $N::ProcessWindows($script:main)) { if ($N::ClassOf($w) -eq '#32768') { return $true } }; return $false }
 function VolValue { (InMixer 'Strip 1 volume').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value }
 
 # 1. A generator connected to Master.
@@ -34,7 +35,7 @@ $vol = InMixer 'Strip 1 volume'
 $vol.SetFocus(); Start-Sleep -Milliseconds 500
 P "volume before a connection: '$(VolValue)'"
 Press 0x79 -Shift; Start-Sleep -Milliseconds 1000
-P "Shift+F10 on volume: popups: $(PopupNames)"
+P "Shift+F10 on volume: popups: $(PopupNames); system menu open: $(SystemMenuOpen)"
 $sel = PopupItem 'Select Connection*'
 if (-not $sel) { P 'no Select Connection item'; return }
 (Pattern $sel ([System.Windows.Automation.ExpandCollapsePattern]::Pattern)).Expand(); Start-Sleep -Milliseconds 1000
@@ -63,3 +64,7 @@ foreach ($k in @(@('Up',0x26,$false), @('Up',0x26,$false), @('Shift+Up',0x26,$tr
 (InMixer 'Strip 1 P1, no parameter').SetFocus(); Start-Sleep -Milliseconds 400
 Press 0x5D; Start-Sleep -Milliseconds 1000
 P "Apps on P1: popups: $(PopupNames)"
+Press 0x1B; Press 0x1B; Start-Sleep -Milliseconds 500
+(InMixer 'Strip 1 P2, no parameter').SetFocus(); Start-Sleep -Milliseconds 400
+Press 0x79 -Shift; Start-Sleep -Milliseconds 1000
+P "Shift+F10 on P2: popups: $(PopupNames); system menu open: $(SystemMenuOpen)"
