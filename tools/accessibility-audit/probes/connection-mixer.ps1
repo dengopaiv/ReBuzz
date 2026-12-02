@@ -68,3 +68,13 @@ Press 0x1B; Press 0x1B; Start-Sleep -Milliseconds 500
 (InMixer 'Strip 1 P2, no parameter').SetFocus(); Start-Sleep -Milliseconds 400
 Press 0x79 -Shift; Start-Sleep -Milliseconds 1000
 P "Shift+F10 on P2: popups: $(PopupNames); system menu open: $(SystemMenuOpen)"
+
+# 5. Shift+F10 where nothing has a menu (a slider in the main window's Parameters pane): "No menu here", no system menu.
+$group = Param-GroupName
+$slider = if ($group) { $group.FindFirst($TS::Descendants, (Cond $AE::ControlTypeProperty $CT::Slider)) } else { $null }
+if ($slider) {
+    $slider.SetFocus(); Start-Sleep -Milliseconds 500
+    Press 0x79 -Shift; Start-Sleep -Milliseconds 1000
+    $said = try { (Get-Content $SpeechLogPath -Tail 1 -ErrorAction Stop) } catch { '' }
+    P "Shift+F10 on parameter '$($slider.Current.Name)': last announcement '$said'; system menu open: $(SystemMenuOpen)"
+} else { P 'no parameter slider found' }

@@ -331,7 +331,8 @@ order:
 4. a list's own name in the program;
 5. the text next to it.
 
-A machine's menu bar is reached with Alt, as in any Windows program, and is not a Tab stop. An empty list
+Shift+F10 where nothing has a menu says "No menu here" (Windows would otherwise open the window's
+system menu: Restore, Move, Minimize...). A machine's menu bar is reached with Alt, as in any Windows program, and is not a Tab stop. An empty list
 is a Tab stop of its own ("Midi outs, list, empty") until it has items. Scroll bar buttons are named
 ("Scroll up", "Page down").
 
@@ -351,6 +352,9 @@ description, which NVDA reads after the name when object descriptions are on.
 | Pan | "Strip 1 pan", spoken as "left 40%", "centre" | Arrows, Page Up / Page Down |
 | P1 to P4 | "Strip 1 P1, Cutoff" (the parameter chosen for it) | Arrows, Page Up / Page Down |
 | Volume | "Strip 1 volume", spoken in dB | Up / Down 1 dB, Shift+Up / Shift+Down 0.1 dB, Page Up / Page Down 6 dB, Home silence, End the most |
+
+These are in the mixer's own window (Ctrl+W on it in the machine list); the Parameters pane of the machine
+view shows the same volumes and pans as plain sliders, without menus.
 
 Tab goes through a strip, then on to the next. **Shift+F10** (or the Applications key) opens the strip's
 menu: on P1 to P4 that slider's menu (Reset, Open, Select Param, Track, Flip); anywhere else the connection

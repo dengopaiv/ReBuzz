@@ -1434,6 +1434,7 @@ namespace ReBuzz
 
             accessibilityAnnouncer = new AccessibilityAnnouncer(Buzz);
             AutomationNaming.ExposeMenuShortcuts();
+            SystemMenuGuard.Register();      // Shift+F10 with no context menu: no system menu
 
             accessibleMachineView = new AccessibleMachineView(Buzz);
             borderAccessibleMachineView.Child = accessibleMachineView;
