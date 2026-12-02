@@ -81,7 +81,7 @@ namespace WDE.ConnectionMixer
             Name(mConnection, $"{strip} connection menu");
             if (mConnection.Items.Count > 0 && mConnection.Items[0] is MenuItem miConnect)
                 Name(miConnect, $"{strip} connection: {(SelectedConnection == null ? "none" : conn)}", "Opens the list of connections to show in this strip.");
-            const string menuHelp = "Shift+F10 opens the strip's connection menu.";
+            const string menuHelp = "Shift+F10 opens the strip's connection menu and MIDI binding.";
             Name(tbMute, $"{strip} mute", menuHelp);
             Name(tbSolo, $"{strip} solo", menuHelp);
             Name(sliderPan, $"{strip} pan", "Left and Right or Up and Down move it, Page Up and Page Down in big steps. " + menuHelp);
@@ -90,7 +90,7 @@ namespace WDE.ConnectionMixer
             {
                 var par = MachineParameters[i];
                 string what = par == null ? "no parameter" : par.Name;
-                Name(ParamSliders[i], $"{strip} P{i + 1}, {what}", (par == null ? "No parameter chosen. " : "") + $"Shift+F10 opens the P{i + 1} menu: reset, open the machine, choose the parameter.");
+                Name(ParamSliders[i], $"{strip} P{i + 1}, {what}", (par == null ? "No parameter chosen. " : "") + $"Shift+F10 opens the P{i + 1} menu: reset, open the machine, choose the parameter, MIDI binding.");
                 if (ParamMenus[i] != null)
                 {
                     Name(ParamMenus[i], $"{strip} P{i + 1} menu");
@@ -127,7 +127,19 @@ namespace WDE.ConnectionMixer
                 if (ReferenceEquals(target, ParamSliders[i]) && ParamMenus[i] != null) menu = ParamMenus[i];
             if (menu.Items.Count == 0 || menu.Items[0] is not MenuItem top || !top.IsEnabled) return;
             RefreshAccessibleNames();
-            OpenAsContextMenu(top, target);
+            OpenAsContextMenu(top, target, MidiControlOf(target));
+        }
+
+        /// <summary>The control a MIDI controller can be bound to (Ctrl+right-click with the mouse), if the target is one.</summary>
+        EMIDIControlType? MidiControlOf(UIElement target)
+        {
+            if (ReferenceEquals(target, tbMute)) return EMIDIControlType.Mute;
+            if (ReferenceEquals(target, tbSolo)) return EMIDIControlType.Solo;
+            if (ReferenceEquals(target, sliderPan)) return EMIDIControlType.Pan;
+            if (ReferenceEquals(target, textBlockVol)) return EMIDIControlType.Volume;
+            for (int i = 0; i < ConnectionMixer.NUM_PARAMS; i++)
+                if (ReferenceEquals(target, ParamSliders[i])) return (EMIDIControlType)((int)EMIDIControlType.P1 + i);
+            return null;
         }
 
         /// <summary>
@@ -135,7 +147,7 @@ namespace WDE.ConnectionMixer
         /// take the keyboard focus; a context menu does, and gives it back when it closes. The items are lent to the
         /// context menu and returned afterwards; the menu's own "opened" and "closed" handlers still run.
         /// </summary>
-        void OpenAsContextMenu(MenuItem top, UIElement target)
+        void OpenAsContextMenu(MenuItem top, UIElement target, EMIDIControlType? midi)
         {
             top.RaiseEvent(new RoutedEventArgs(MenuItem.SubmenuOpenedEvent, top));
             var items = new System.Collections.Generic.List<object>();
@@ -148,6 +160,16 @@ namespace WDE.ConnectionMixer
             };
             AutomationProperties.SetName(cm, AutomationProperties.GetName(top));
             foreach (var item in items) cm.Items.Add(item);
+            if (midi != null)
+            {
+                // Bind to MIDI... / Unbind MIDI for the focused control, made fresh as the mouse's menu is.
+                var bind = CreateContextMenu(midi.Value);
+                var bindItems = new System.Collections.Generic.List<object>();
+                foreach (var item in bind.Items) bindItems.Add(item);
+                bind.Items.Clear();
+                cm.Items.Add(new Separator());
+                foreach (var item in bindItems) cm.Items.Add(item);
+            }
             cm.Closed += (s, e) =>
             {
                 cm.Items.Clear();

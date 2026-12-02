@@ -45,7 +45,8 @@ The catalogue holds only the machines the x64 build can load: 64-bit native mach
 `$h` (the window), `Press`, `Log`, `Last-Focus` and the rest of `AuditRunner.ps1`. Menus and other popups
 can't take the keyboard focus on the hidden desktop, but their items can be found and used through UI
 Automation. `probes\connection-mixer.ps1` connects a machine to Master, picks it from a mixer strip's
-Shift+F10 menu, steps the volume and logs the values (`runner.log`) and announcements (`speech.log`):
+Shift+F10 menu, steps the volume, opens Bind to MIDI... from a strip's menu and logs the values (`runner.log`)
+and announcements (`speech.log`):
 
 ```powershell
 .\tools\accessibility-audit\Run-MachineAudit.ps1 -Only "Connection Mixer*" -Probe .\tools\accessibility-audit\probes\connection-mixer.ps1 -OutDir build\audit-probe

@@ -78,3 +78,19 @@ if ($slider) {
     $said = try { (Get-Content $SpeechLogPath -Tail 1 -ErrorAction Stop) } catch { '' }
     P "Shift+F10 on parameter '$($slider.Current.Name)': last announcement '$said'; system menu open: $(SystemMenuOpen)"
 } else { P 'no parameter slider found' }
+
+# 6. MIDI binding from the keyboard: Shift+F10 on mute has Bind to MIDI..., which opens the named channel / CC dialog.
+Press 0x1B; Start-Sleep -Milliseconds 400
+$mute = InMixer 'Strip 1 mute'
+$mute.SetFocus(); Start-Sleep -Milliseconds 400
+Press 0x79 -Shift; Start-Sleep -Milliseconds 1000
+P "Shift+F10 on mute: popups: $(PopupNames)"
+$bind = PopupItem 'Bind to MIDI*'
+if (-not $bind) { P 'no Bind to MIDI item'; return }
+(Pattern $bind ([System.Windows.Automation.InvokePattern]::Pattern)).Invoke(); Start-Sleep -Milliseconds 1500
+$midi = $null
+foreach ($w in $N::ProcessWindows($script:main)) { if ($N::TextOf($w) -like 'Bind MIDI to*') { $midi = $w } }
+if (-not $midi) { P 'no MIDI dialog'; return }
+$edits = [System.Windows.Automation.AutomationElement]::FromHandle($midi).FindAll($TS::Descendants, (Cond $AE::ControlTypeProperty $CT::Edit))
+P "MIDI dialog '$($N::TextOf($midi))': boxes $(($edits | % { "'" + $_.Current.Name + "'" }) -join ', '); help '$($edits[0].Current.HelpText)'; focus $(Last-Focus)"
+$N::Close($midi); Start-Sleep -Milliseconds 600

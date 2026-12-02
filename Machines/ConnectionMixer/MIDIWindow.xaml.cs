@@ -26,6 +26,14 @@ namespace WDE.ConnectionMixer
             tbChannel.Text = "" + valChannel;
             tbCC.Text = "" + valCC;
 
+            // Screen readers: the boxes' labels are separate texts. Moving a controller fills both boxes in.
+            const string learnHelp = "Or move the MIDI controller: its channel and CC are filled in. Enter binds, Escape cancels.";
+            System.Windows.Automation.AutomationProperties.SetName(tbChannel, "MIDI channel, 1 to 16");
+            System.Windows.Automation.AutomationProperties.SetHelpText(tbChannel, learnHelp);
+            System.Windows.Automation.AutomationProperties.SetName(tbCC, "MIDI CC, 0 to 127");
+            System.Windows.Automation.AutomationProperties.SetHelpText(tbCC, learnHelp);
+            Loaded += (s, e) => { tbChannel.Focus(); tbChannel.SelectAll(); };
+
             Global.Buzz.MIDIInput += Buzz_MIDIInput;
 
             tbChannel.TextChanged += (s, e) =>
@@ -77,8 +85,10 @@ namespace WDE.ConnectionMixer
             int data1 = (int)((mididata >> 8) & 0xff);
             int data2 = (int)((mididata >> 16) & 0xff);
 
+            bool changed = tbChannel.Text != channel.ToString() || tbCC.Text != data1.ToString();
             tbChannel.Text = channel.ToString();
             tbCC.Text = data1.ToString();
+            if (changed) BuzzGUI.Common.Accessibility.ScreenReader.Announce($"Channel {channel}, CC {data1}");
         }
     }
 }
