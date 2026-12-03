@@ -59,6 +59,10 @@ Global:
 | F9 | Wavetable |
 | **Shift+F1** | Speak status: view, song, playing, BPM, position, machine count (in the wavetable also the selected wave) |
 | **Shift+F3** | Switch between the machine list and the graphical machine view |
+| Escape, Tab (in a toolbar) | Escape goes back to the view; Tab goes through the toolbars and then on to the view |
+
+The toolbar time displays (elapsed, current, loop) stay quiet during playback. To read one, move to it with object
+navigation: its name is fixed and the time is its description.
 
 Machine list view (three panes: machines, connections, parameters):
 

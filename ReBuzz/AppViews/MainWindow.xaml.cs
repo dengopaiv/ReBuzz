@@ -293,7 +293,7 @@ namespace ReBuzz
                 ToolBarControl.DataContext = ToolBarVM;
                 mainGrid.Children.Add(ToolBarControl);
                 Grid.SetRow(ToolBarControl, 0);
-                NameToolBarForScreenReaders(ToolBarControl);
+                PrepareToolBarForScreenReaders(ToolBarControl);
 
                 // All set up
                 BuzzGUIStartup.Startup();
@@ -1236,7 +1236,7 @@ namespace ReBuzz
             ToolBarControl.DataContext = ToolBarVM;
             mainGrid.Children.Add(ToolBarControl);
             Grid.SetRow(ToolBarControl, 0);
-            NameToolBarForScreenReaders(ToolBarControl);
+            PrepareToolBarForScreenReaders(ToolBarControl);
 
             // All set up
             seqenceEditor.Song = song;
@@ -1566,8 +1566,10 @@ namespace ReBuzz
                 machineListViewMenuItem.IsChecked = accessibleMachineViewEnabled;
         }
 
-        static void NameToolBarForScreenReaders(UserControl toolBar)
+        void PrepareToolBarForScreenReaders(UserControl toolBar)
         {
+            AccessibleToolBar.Attach(toolBar, contentGrid, ChangeActiveview);
+
             // Theme toolbars are icon buttons with tooltips only; give them real names.
             if (toolBar.IsLoaded)
                 AutomationNaming.NameUnlabeledControls(toolBar);
