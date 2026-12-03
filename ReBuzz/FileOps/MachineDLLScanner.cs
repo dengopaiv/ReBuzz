@@ -2,6 +2,7 @@
 using BuzzGUI.Common.Settings;
 using BuzzGUI.Interfaces;
 using ReBuzz.Core;
+using ReBuzz.Diagnostics;
 using ReBuzz.ManagedMachine;
 using System;
 using System.Collections.Generic;
@@ -17,7 +18,7 @@ namespace ReBuzz.FileOps
 {
     internal interface IMachineDLLScanner
     {
-        Dictionary<string, MachineDLL> GetMachineDLLs(ReBuzzCore buzz, string buzzPath);
+        Dictionary<string, MachineDLL> GetMachineDLLs(ReBuzzCore buzz, string buzzPath, bool forceRescan = false);
         void AddMachineDllsToDictionary(ReBuzzCore buzz, XMLMachineDLL[] xMLMachineDLLs, Dictionary<string, MachineDLL> md);
         XMLMachineDLL ValidateDll(ReBuzzCore buzz, string libName, string path, string buzzPath);
     }
@@ -26,14 +27,14 @@ namespace ReBuzz.FileOps
     {
         static readonly string dllDataFileName = "MachineDLLCache.xml";
 
-        public Dictionary<string, MachineDLL> GetMachineDLLs(ReBuzzCore buzz, string buzzPath)
+        public Dictionary<string, MachineDLL> GetMachineDLLs(ReBuzzCore buzz, string buzzPath, bool forceRescan = false)
         {
             XMLMachineDLLs xmlMachines = null;
             FileStream f = null;
             try
             {
                 string xmlFilePath = GetFullFileName();
-                if (File.Exists(xmlFilePath))
+                if (!forceRescan && File.Exists(xmlFilePath))
                 {
                     f = File.OpenRead(xmlFilePath);
                     xmlMachines = LoadMachineDLLs(f, buzz);
@@ -71,7 +72,7 @@ namespace ReBuzz.FileOps
             {
                 if (xmlMachines == null)
                 {
-                    xmlMachines = RescanMachineDLLs(buzz, buzzPath, dispatcher, engineSettings);
+                    xmlMachines = RescanMachineDLLs(buzz, buzzPath, dispatcher, engineSettings, retrySkipped: forceRescan);
                 }
             }
             catch (Exception e)
@@ -189,44 +190,64 @@ namespace ReBuzz.FileOps
             return dir;
         }
 
+        /// <summary>What the last scan could not handle, as a sentence to speak, or null.</summary>
+        public static string LastScanProblems { get; private set; }
+
         public static XMLMachineDLLs RescanMachineDLLs(
             ReBuzzCore buzz,
             string buzzPath,
             IUiDispatcher dispatcher,
-            EngineSettings engineSettings)
+            EngineSettings engineSettings,
+            bool retrySkipped = false)
         {
             buzz.DCWriteLine("RescanMachineDLLs");
-            var xFileName = GetFullFileName();
-            var f = File.Create(xFileName);
 
-            NativeMachine.NativeMachineHost nativeMachineHost = new NativeMachine.NativeMachineHost("ScanDLLs", buzzPath, dispatcher, engineSettings);
-            nativeMachineHost.InitHost(buzz, false);
+            var machineDLLs = Scan(buzz, buzzPath, dispatcher, engineSettings, GetFilePath(), retrySkipped, MachineScan.DefaultTimeout);
 
-            NativeMachine.NativeMachineHost nativeMachineHost64 = new NativeMachine.NativeMachineHost("ScanDLLs64", buzzPath, dispatcher, engineSettings);
-            nativeMachineHost64.InitHost(buzz, true);
+            // Only now: a scan that doesn't finish must not leave an empty cache.
+            Save(File.Create(GetFullFileName()), machineDLLs);
+            return machineDLLs;
+        }
 
-            string filepath = Path.Combine(buzzPath, @"Gear\Effects");
-            var effectDllFiles = GetDllList(filepath);
-            filepath = Path.Combine(buzzPath, @"Gear\Generators");
-            var generatorDllFiles = GetDllList(filepath);
+        internal static XMLMachineDLLs Scan(
+            ReBuzzCore buzz,
+            string buzzPath,
+            IUiDispatcher dispatcher,
+            EngineSettings engineSettings,
+            string skipListFolder,
+            bool retrySkipped,
+            int timeout)
+        {
+            var effectDllFiles = GetDllList(Path.Combine(buzzPath, @"Gear\Effects"));
+            var generatorDllFiles = GetDllList(Path.Combine(buzzPath, @"Gear\Generators"));
 
             XMLMachineDLLs machineDLLs = new XMLMachineDLLs();
             machineDLLs.NumDLLsInEffectsFolder = effectDllFiles.Count;
             machineDLLs.NumDLLsGeneratorsFolder = generatorDllFiles.Count;
-            machineDLLs.Scanned32Bit = !nativeMachineHost.IsHostMissing;
+            machineDLLs.Scanned32Bit = NativeMachine.NativeMachineHost.HostExists(buzzPath, false);
 
-            List<XMLMachineDLL> effectsList = ValidateDlls(buzz, nativeMachineHost, nativeMachineHost64, effectDllFiles, buzzPath, dispatcher, engineSettings);
-            List<XMLMachineDLL> generatorsList = ValidateDlls(buzz, nativeMachineHost, nativeMachineHost64, generatorDllFiles, buzzPath, dispatcher, engineSettings);
+            var skipList = new ScanSkipList(skipListFolder);
+            if (retrySkipped)
+                skipList.Clear();
 
-            machineDLLs.EffectMachineDLLs = effectsList.ToArray();
-            machineDLLs.GeneratorMachineDLLs = generatorsList.ToArray();
+            using var scan = new MachineScan(buzz, buzzPath, dispatcher, engineSettings, skipList, timeout);
+            machineDLLs.EffectMachineDLLs = scan.ValidateAll(effectDllFiles).ToArray();
+            machineDLLs.GeneratorMachineDLLs = scan.ValidateAll(generatorDllFiles).ToArray();
 
-            Save(f, machineDLLs);
-
-            nativeMachineHost.Dispose();
-            nativeMachineHost64.Dispose();
-
+            LastScanProblems = DescribeProblems(scan);
+            buzz.DCWriteLine($"Scan done: {machineDLLs.EffectMachineDLLs.Length + machineDLLs.GeneratorMachineDLLs.Length} machines. " + LastScanProblems);
             return machineDLLs;
+        }
+
+        static string DescribeProblems(MachineScan scan)
+        {
+            static string Names(List<string> names) => string.Join(", ", names.Take(5)) + (names.Count > 5 ? $" and {names.Count - 5} more" : "");
+
+            if (scan.Failed.Count == 0)
+                return null;
+            return scan.Failed.Count == 1
+                ? $"1 machine could not be scanned: {Names(scan.Failed)}."
+                : $"{scan.Failed.Count} machines could not be scanned: {Names(scan.Failed)}.";
         }
 
         public static void Save(Stream output, object obj)
@@ -247,181 +268,89 @@ namespace ReBuzz.FileOps
             output.Close();
         }
 
-        private static List<XMLMachineDLL> ValidateDlls(
-            ReBuzzCore buzz,
-            NativeMachine.NativeMachineHost nativeMachineHost,
-            NativeMachine.NativeMachineHost nativeMachineHost64,
-            List<FileInfo> machineDllFiles,
-            string buzzPath,
-            IUiDispatcher dispatcher, 
-            EngineSettings engineSettings)
+        internal static bool IsIgnored(ReBuzzCore buzz, string libName) =>
+            libName.EndsWith("GUI.dll") || buzz.Gear.IsBlacklisted(libName);
+
+        internal static XMLMachineDLL ValidateManaged(string libName, string path, IUiDispatcher dispatcher)
         {
-            List<XMLMachineDLL> machineDLLs = new List<XMLMachineDLL>();
+            libName = libName.Remove(libName.Length - 8);
 
-            var uiMessage = nativeMachineHost.UIMessage;
-            var uiMessage64 = nativeMachineHost64.UIMessage;
+            ManagedMachineDLL managedMachineDLL = new ManagedMachineDLL(dispatcher);
+            managedMachineDLL.LoadManagedMachine(path);
 
-            foreach (FileInfo file in machineDllFiles)
+            XMLMachineDLL mDll = new XMLMachineDLL();
+            mDll.Name = libName;
+            mDll.Path = path;
+            mDll.Is64Bit = true;
+
+            var module = managedMachineDLL.Assembly.Modules.FirstOrDefault();
+            if (module != null)
             {
-                XMLMachineDLL mDll = null;
-                try
-                {
-                    mDll = ValidateDll(
-                        buzz,
-                        file.Name,
-                        file.FullName,
-                        nativeMachineHost,
-                        nativeMachineHost64,
-                        buzzPath,
-                        dispatcher,
-                        engineSettings);
-                    if (mDll != null)
-                    {
-                        machineDLLs.Add(mDll);
-                    }
-                }
-                catch (Exception e)
-                {
-                    Global.Buzz.DCWriteLine(e.ToString());
-                }
+                managedMachineDLL.Assembly.Modules.First().GetPEKind(out var peKind, out var peType);
+                mDll.Is64Bit = !(peKind == PortableExecutableKinds.Required32Bit);
             }
-            return machineDLLs;
+            mDll.IsManaged = true;
+
+            XMLMachineInfo machineInfo = new XMLMachineInfo();
+            var mi = managedMachineDLL.MachineInfo;
+
+            machineInfo.Type = mi.Type;
+            machineInfo.Version = mi.Version;
+            machineInfo.InternalVersion = mi.InternalVersion;
+            machineInfo.Flags = mi.Flags;
+            machineInfo.MinTracks = mi.MinTracks;
+            machineInfo.MaxTracks = mi.MaxTracks;
+            machineInfo.Name = mi.Name;
+            machineInfo.ShortName = mi.ShortName;
+            machineInfo.Author = mi.Author;
+            mDll.MachineInfo = machineInfo;
+
+            return mDll;
         }
 
-        public static XMLMachineDLL ValidateDll(ReBuzzCore buzz,
+        internal static XMLMachineDLL ValidateNative(
+            ReBuzzCore buzz,
             string libName,
             string path,
-            NativeMachine.NativeMachineHost nativeMachineHost,
-            NativeMachine.NativeMachineHost nativeMachineHost64,
+            bool is64,
+            NativeMachine.UIMessage uiMessage,
             string buzzPath,
             IUiDispatcher dispatcher,
             EngineSettings engineSettings)
         {
-            var uiMessage = nativeMachineHost.UIMessage;
-            var uiMessage64 = nativeMachineHost64.UIMessage;
-
-            if (libName.EndsWith("GUI.dll"))
+            libName = libName.Remove(libName.Length - (is64 ? 8 : 4));
+            var machine = new MachineCore(buzz.SongCore, buzzPath, dispatcher, engineSettings);
+            machine.MachineDLL.Is64Bit = is64;
+            if (!uiMessage.UILoadLibrarySync(buzz, machine, libName, path))
                 return null;
 
-            if (buzz.Gear.IsBlacklisted(libName))
-                return null;
+            XMLMachineDLL mDll = new XMLMachineDLL();
+            mDll.Name = libName;
+            mDll.Path = path;
+            mDll.Is64Bit = is64;
+            mDll.IsOutOfProcess = !is64;
 
-            // Managed machines
-            if (libName.EndsWith("NET.dll"))
-            {
-                libName = libName.Remove(libName.Length - 8);
+            XMLMachineInfo machineInfo = new XMLMachineInfo();
+            var mi = machine.DLL.Info;
 
-                ManagedMachineDLL managedMachineDLL = new ManagedMachineDLL(dispatcher);
-                managedMachineDLL.LoadManagedMachine(path);
+            machineInfo.Type = mi.Type;
+            machineInfo.Version = mi.Version;
+            machineInfo.InternalVersion = mi.InternalVersion;
+            machineInfo.Flags = mi.Flags;
+            machineInfo.MinTracks = mi.MinTracks;
+            machineInfo.MaxTracks = mi.MaxTracks;
+            machineInfo.Name = mi.Name;
+            machineInfo.ShortName = mi.ShortName;
+            machineInfo.Author = mi.Author;
+            mDll.MachineInfo = machineInfo;
 
-                XMLMachineDLL mDll = new XMLMachineDLL();
-                mDll.Name = libName;
-                mDll.Path = path;
-                mDll.Is64Bit = true;
-
-                var module = managedMachineDLL.Assembly.Modules.FirstOrDefault();
-                if (module != null)
-                {
-                    managedMachineDLL.Assembly.Modules.First().GetPEKind(out var peKind, out var peType);
-                    mDll.Is64Bit = !(peKind == PortableExecutableKinds.Required32Bit);
-                }
-                mDll.IsManaged = true;
-
-                XMLMachineInfo machineInfo = new XMLMachineInfo();
-                var mi = managedMachineDLL.MachineInfo;
-
-                machineInfo.Type = mi.Type;
-                machineInfo.Version = mi.Version;
-                machineInfo.InternalVersion = mi.InternalVersion;
-                machineInfo.Flags = mi.Flags;
-                machineInfo.MinTracks = mi.MinTracks;
-                machineInfo.MaxTracks = mi.MaxTracks;
-                machineInfo.Name = mi.Name;
-                machineInfo.ShortName = mi.ShortName;
-                machineInfo.Author = mi.Author;
-                mDll.MachineInfo = machineInfo;
-
-                return mDll;
-            }
-            // 64 bit native machines
-            else if (libName.EndsWith("x64.dll"))
-            {
-                libName = libName.Remove(libName.Length - 8);
-                var machine = new MachineCore(buzz.SongCore, buzzPath, dispatcher, engineSettings);
-                machine.MachineDLL.Is64Bit = true;
-                if (uiMessage64.UILoadLibrarySync(buzz, machine, libName, path))
-                {
-                    XMLMachineDLL mDll = new XMLMachineDLL();
-                    mDll.Name = libName;
-                    mDll.Path = path;
-                    mDll.Is64Bit = true;
-
-                    XMLMachineInfo machineInfo = new XMLMachineInfo();
-                    var mi = machine.DLL.Info;
-
-                    machineInfo.Type = mi.Type;
-                    machineInfo.Version = mi.Version;
-                    machineInfo.InternalVersion = mi.InternalVersion;
-                    machineInfo.Flags = mi.Flags;
-                    machineInfo.MinTracks = mi.MinTracks;
-                    machineInfo.MaxTracks = mi.MaxTracks;
-                    machineInfo.Name = mi.Name;
-                    machineInfo.ShortName = mi.ShortName;
-                    machineInfo.Author = mi.Author;
-                    mDll.MachineInfo = machineInfo;
-
-                    return mDll;
-                }
-            }
-            // 32 bit
-            else
-            {
-                if (uiMessage == null)
-                    return null;    // no 32-bit host in this build (x64 only)
-
-                libName = libName.Remove(libName.Length - 4);
-                var machine = new MachineCore(buzz.SongCore, buzzPath, dispatcher, engineSettings);
-
-                if (uiMessage.UILoadLibrarySync(buzz, machine, libName, path))
-                {
-                    XMLMachineDLL mDll = new XMLMachineDLL();
-                    mDll.Name = libName;
-                    mDll.Path = path;
-                    mDll.IsOutOfProcess = true;
-
-                    XMLMachineInfo machineInfo = new XMLMachineInfo();
-                    var mi = machine.DLL.Info;
-
-                    machineInfo.Type = mi.Type;
-                    machineInfo.Version = mi.Version;
-                    machineInfo.InternalVersion = mi.InternalVersion;
-                    machineInfo.Flags = mi.Flags;
-                    machineInfo.MinTracks = mi.MinTracks;
-                    machineInfo.MaxTracks = mi.MaxTracks;
-                    machineInfo.Name = mi.Name;
-                    machineInfo.ShortName = mi.ShortName;
-                    machineInfo.Author = mi.Author;
-                    mDll.MachineInfo = machineInfo;
-
-                    return mDll;
-                }
-            }
-            return null;
+            return mDll;
         }
 
         public XMLMachineDLL ValidateDll(ReBuzzCore buzz, string libName, string path, string buzzPath)
         {
-            NativeMachine.NativeMachineHost nativeMachineHost = new NativeMachine.NativeMachineHost("ScanDLLs", buzzPath, dispatcher, engineSettings);
-            nativeMachineHost.InitHost(buzz, false);
-
-            NativeMachine.NativeMachineHost nativeMachineHost64 = new NativeMachine.NativeMachineHost("ScanDLLs64", buzzPath, dispatcher, engineSettings);
-            nativeMachineHost64.InitHost(buzz, true);
-
-            var ret = ValidateDll(buzz, libName, path, nativeMachineHost, nativeMachineHost64, buzzPath, dispatcher, engineSettings);
-            nativeMachineHost.Dispose();
-            nativeMachineHost64.Dispose();
-
-            return ret;
+            using var scan = new MachineScan(buzz, buzzPath, dispatcher, engineSettings, new ScanSkipList(GetFilePath()));
+            return scan.Validate(new FileInfo(path));
         }
 
         public static List<FileInfo> GetDllList(string filepath)

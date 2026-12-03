@@ -1,4 +1,5 @@
-﻿using System;
+﻿using ReBuzz.Diagnostics;
+using System;
 using System.Windows;
 using System.Windows.Threading;
 
@@ -11,6 +12,11 @@ namespace ReBuzz
     {
         public App()
         {
+            SessionLog.Start(SessionLog.DefaultFolder, $"ReBuzz built {ReBuzz.Properties.Resources.BuildDate.Trim()}, {AppContext.BaseDirectory}");
+            CrashLog.ExcludeFromErrorReporting();
+            AppDomain.CurrentDomain.ProcessExit += (s, e) => SessionLog.Stop();
+            System.Threading.Tasks.TaskScheduler.UnobservedTaskException += (s, e) => SessionLog.Error("Unobserved task exception: " + e.Exception);
+
             Dispatcher.CurrentDispatcher.UnhandledException += ExHandler;
             AppDomain.CurrentDomain.UnhandledException += ADExHandler;
             base.ShutdownMode = ShutdownMode.OnExplicitShutdown;
@@ -48,6 +54,7 @@ namespace ReBuzz
 
         public static void ExHandler(object sender, DispatcherUnhandledExceptionEventArgs e)
         {
+            CrashLog.ReBuzzFailed(e.Exception, "Unhandled exception in the user interface");
             ExitOrIgnoreDependingOnUserChoice(e.Exception);
             e.Handled = true;
         }
@@ -56,6 +63,7 @@ namespace ReBuzz
         {
             if (e.ExceptionObject is Exception ex)
             {
+                CrashLog.ReBuzzFailed(ex, e.IsTerminating ? "Unhandled exception that ends ReBuzz" : "Unhandled exception");
                 ExitOrIgnoreDependingOnUserChoice(ex);
             }
         }

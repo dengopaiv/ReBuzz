@@ -14,6 +14,7 @@ using Microsoft.Win32;
 using ReBuzz.Audio.Engine;
 using ReBuzz.Common;
 using ReBuzz.Core.Actions.GraphActions;
+using ReBuzz.Diagnostics;
 using ReBuzz.FileOps;
 using ReBuzz.MachineManagement;
 using ReBuzz.Midi;
@@ -706,11 +707,13 @@ namespace ReBuzz.Core
         internal void RescanMachinesAndInstruments()
         {
             InstrumentList.Clear();
-            ScanDlls();
+            ScanDlls(true);
             machineDB.CreateDB();
             MachineDB = machineDB;
 
             PropertyChanged.Raise(this, "Instruments");
+
+            BuzzGUI.Common.Accessibility.ScreenReader.Announce($"Rescan done, {MachineDLLsList.Count} machines. {MachineDLLScanner.LastScanProblems}", false);
         }
 
         public IPattern PatternEditorPattern { get; private set; }
@@ -1041,10 +1044,10 @@ namespace ReBuzz.Core
             return assembly;
         }
 
-        public void ScanDlls()
+        public void ScanDlls(bool forceRescan = false)
         {
             // Use the configured scanner to populate available machine DLLs.
-            MachineDLLsList = machineDllScanner.GetMachineDLLs(this, buzzPath);
+            MachineDLLsList = machineDllScanner.GetMachineDLLs(this, buzzPath, forceRescan);
         }
 
         internal void UpdateInstrumentList(IMachineDatabase mdb)
@@ -1198,7 +1201,7 @@ namespace ReBuzz.Core
             {
                 BuzzCommandRaised.Invoke(cmd);
             }
-            else if (cmd == BuzzCommand.About)
+            else if (cmd == BuzzCommand.About || cmd == BuzzCommand.OpenLogFolder || cmd == BuzzCommand.CopyLastCrash)
             {
                 BuzzCommandRaised.Invoke(cmd);
             }
@@ -1366,6 +1369,7 @@ namespace ReBuzz.Core
             {
                 masterLoading = true;
 
+                SessionLog.Info("Opening song " + filename);
                 DeleteBackup();
                 NewSong();
 
@@ -1386,12 +1390,14 @@ namespace ReBuzz.Core
                 }
                 catch (Exception e)
                 {
+                    SessionLog.Error("Error loading " + filename + ": " + e);
                     userMessages.Error(e.InnerException == null ? e.Message : e.InnerException.Message, "Error loading " + filename, e);
                     bmxFile.EndFileOperation(false);
                     NewSong();
                     return;
                 }
 
+                SessionLog.Info($"Opened song {filename}, {SongCore.MachinesList.Count} machines");
                 SongCore.SongName = filename;
                 UpdateRecentFilesList(filename);
                 if (OpenSong != null)
@@ -2139,6 +2145,7 @@ namespace ReBuzz.Core
             if (machine.DLL.Info.Type == MachineType.Master)
                 return;
 
+            SessionLog.Info("Deleting machine " + machine.Name);
             RemoveAndDeleteMachine(machine);
 
             // If this is a pattern editor machine, then make sure the current pattern editor

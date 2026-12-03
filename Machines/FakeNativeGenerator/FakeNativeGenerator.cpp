@@ -98,11 +98,42 @@ private:
 };
 
 
+// For testing the machine scan, which only loads a DLL and calls GetInfo: the file name says what goes wrong.
+static void MisbehaveOnScanIfRequested()
+{
+  const auto filename = GetDllFilePath().filename().string();
+  const auto is = [&](const char* text) { return filename.find(text) != std::string::npos; };
+  static int* volatile nowhere = nullptr;
+
+  if (is("CrashOnScan"))
+  {
+    *nowhere = 1;
+  }
+  else if (is("AbortOnScan"))
+  {
+    std::abort();
+  }
+  else if (is("HangOnScan"))
+  {
+    Sleep(INFINITE);
+  }
+  else if (is("CrashAfterScan"))
+  {
+    // Blames whatever is loaded next.
+    CreateThread(nullptr, 0, [](void*) -> DWORD { Sleep(300); *nowhere = 1; return 0; }, nullptr, 0, nullptr);
+  }
+  else if (is("SlowScan"))
+  {
+    Sleep(1000);
+  }
+}
+
 // Used instead of DLL_EXPORTS to dynamically build the machine info based on the configuration
 extern "C"
 {
   __declspec(dllexport) CMachineInfo const* __cdecl GetInfo()
   {
+    MisbehaveOnScanIfRequested();
     static auto machineInfo = CMachineInfo
     {
       .Type = MT_GENERATOR,                          // type

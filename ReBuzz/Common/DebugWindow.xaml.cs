@@ -1,5 +1,6 @@
 ﻿using BuzzGUI.Common;
 using ReBuzz.Core;
+using ReBuzz.Diagnostics;
 using Serilog;
 using Serilog.Sinks.RichTextBox.Themes;
 using System;
@@ -49,7 +50,9 @@ namespace ReBuzz.Common
             logEventLevel = Serilog.Events.LogEventLevel.Debug;
 #endif
             Log.Logger = new LoggerConfiguration()
-                .WriteTo.RichTextBox(tbDebug).MinimumLevel.Is(logEventLevel)
+                .MinimumLevel.Is(logEventLevel)
+                .WriteTo.RichTextBox(tbDebug, restrictedToMinimumLevel: logEventLevel)
+                .WithSessionLog()
                 .CreateLogger();
 
             Paragraph p = tbDebug.Document.Blocks.FirstBlock as Paragraph;
@@ -131,7 +134,8 @@ namespace ReBuzz.Common
                                         theme = (RichTextBoxConsoleTheme)RichTextBoxConsoleTheme.Literate;
 
                                     Log.Logger = new LoggerConfiguration()
-                                        .WriteTo.RichTextBox(tbDebug, theme: theme)
+                                        .WriteTo.RichTextBox(tbDebug, restrictedToMinimumLevel: logEventLevel, theme: theme)
+                                        .WithSessionLog()
                                         .CreateLogger();
                                 }
                                 break;

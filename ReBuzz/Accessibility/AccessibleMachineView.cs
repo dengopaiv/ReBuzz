@@ -90,6 +90,8 @@ namespace ReBuzz.Accessibility
                 new() { Header = "_Parameters", Gesture = "Enter", Execute = () => FocusPane(Pane.Parameters), CanExecute = hasMachine },
                 new() { Header = "Machine _window", Gesture = "Ctrl+W", Key = Key.W, Modifiers = ModifierKeys.Control, Execute = OpenMachineWindow, CanExecute = hasMachine },
                 ViewCommand.Separator,
+                new() { Header = "Resc_an machines", Execute = RescanMachines },
+                ViewCommand.Separator,
                 new() { Header = "Ne_xt pane", Gesture = "Ctrl+Tab", Execute = () => CyclePane(+1) },
                 new() { Header = "Pre_vious pane", Gesture = "Ctrl+Shift+Tab", Execute = () => CyclePane(-1) },
             };
@@ -676,6 +678,14 @@ namespace ReBuzz.Accessibility
         }
 
         // ------------------------------------------------------------------ commands
+
+        void RescanMachines()
+        {
+            ScreenReader.Announce("Scanning machines, this can take a while");
+            // After the announcement is out: the scan keeps the window busy.
+            Dispatcher.BeginInvoke(new Action(() => buzz.ExecuteCommand(BuzzCommand.RescanMachinesAndInstruments)),
+                System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        }
 
         void NewMachine()
         {

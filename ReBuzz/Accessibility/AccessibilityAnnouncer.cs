@@ -73,6 +73,10 @@ namespace ReBuzz.Accessibility
 
             foreach (var m in song.Machines)
                 Watch(m);
+
+            // The scan at the start is over before there is a window to speak from.
+            if (FileOps.MachineDLLScanner.LastScanProblems != null)
+                dispatcher.BeginInvoke(new Action(() => ScreenReader.Announce(FileOps.MachineDLLScanner.LastScanProblems, false)), DispatcherPriority.ApplicationIdle);
         }
 
         static bool IsMaster(IMachine m) => m.DLL?.Info?.Type == MachineType.Master;

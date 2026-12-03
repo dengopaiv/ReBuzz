@@ -342,6 +342,7 @@ namespace ReBuzz
 
             this.Closed += (sender, e) =>
             {
+                ReBuzz.Diagnostics.SessionLog.Stop();
                 // For some reason, Environment.Exit(0) does not always end the app process.
                 Process.GetCurrentProcess().Kill();
                 //Environment.Exit(0);
@@ -563,7 +564,15 @@ namespace ReBuzz
                         }
                         break;
                 }
-                if (cmd == BuzzCommand.About)
+                if (cmd == BuzzCommand.OpenLogFolder)
+                {
+                    OpenLogFolder();
+                }
+                else if (cmd == BuzzCommand.CopyLastCrash)
+                {
+                    CopyLastCrash();
+                }
+                else if (cmd == BuzzCommand.About)
                 {
                     AboutWindow aboutWindow = new AboutWindow(buzzCore, "(build " + Buzz.BuildNumber + ")");
                     aboutWindow.Owner = this;
@@ -589,6 +598,7 @@ namespace ReBuzz
                     if (!CloseReBuzz())
                         return;
 
+                    ReBuzz.Diagnostics.SessionLog.Stop();
                     Process.GetCurrentProcess().Kill();
                     //Environment.Exit(0);
                 }
@@ -956,6 +966,41 @@ namespace ReBuzz
             Buzz.Release();
 
             return true;
+        }
+
+        static void OpenLogFolder()
+        {
+            var folder = ReBuzz.Diagnostics.SessionLog.Folder ?? ReBuzz.Diagnostics.SessionLog.DefaultFolder;
+            if (!System.IO.Directory.Exists(folder))
+            {
+                ScreenReader.Announce("There are no logs");
+                return;
+            }
+            Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true });
+        }
+
+        static void CopyLastCrash()
+        {
+            var text = ReBuzz.Diagnostics.CrashLog.LastCrashText();
+            if (text == null)
+            {
+                ScreenReader.Announce("No crashes recorded");
+                return;
+            }
+
+            try
+            {
+                System.Windows.Clipboard.SetDataObject(text, true);
+            }
+            catch (System.Runtime.InteropServices.ExternalException)
+            {
+                ScreenReader.Announce("The clipboard is in use, try again");
+                return;
+            }
+
+            // Title and time.
+            var lines = text.Split('\n');
+            ScreenReader.Announce("Copied: " + string.Join(". ", lines.Take(2).Select(l => l.Trim())));
         }
 
         private static void ShutDownSequenceEditor(SequenceEditor sequenceEditor)

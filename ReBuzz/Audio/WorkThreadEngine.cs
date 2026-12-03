@@ -410,6 +410,7 @@ namespace ReBuzz.Audio
             Interlocked.Increment(ref WorkFaultCount);
             LastFaultMachine = machineName ?? "(null)";
             LastFaultMessage = ex.GetType().Name + ": " + ex.Message;
+            Diagnostics.CrashLog.ManagedMachineFault(machineName, ex);
         }
 
         public void Stop()

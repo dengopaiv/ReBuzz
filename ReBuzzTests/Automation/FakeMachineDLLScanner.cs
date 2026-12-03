@@ -49,7 +49,7 @@ namespace ReBuzzTests.Automation
 
         public void AddPrecompiledMachine(ReBuzzCore reBuzz, ITestMachineInfo info, AbsoluteDirectoryPath targetDir)
         {
-            var assemblySourceLocation = AbsoluteDirectoryPath.OfExecutingAssembly().AddFileName(info.RealDllName);
+            var assemblySourceLocation = TestBinaries.Directory.AddFileName(info.RealDllName);
             var assemblyTargetLocation = targetDir.AddFileName(info.DllName);
             var machineDll = info.GetMachineDll(reBuzz, assemblyTargetLocation);
             assemblySourceLocation.Copy(assemblyTargetLocation);
@@ -68,7 +68,7 @@ namespace ReBuzzTests.Automation
             machineDllsByName[machineDll.Name] = machineDll;
         }
 
-        public Dictionary<string, MachineDLL> GetMachineDLLs(ReBuzzCore buzz, string buzzPath)
+        public Dictionary<string, MachineDLL> GetMachineDLLs(ReBuzzCore buzz, string buzzPath, bool forceRescan = false)
         {
             return machineDllsByName;
         }

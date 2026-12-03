@@ -81,12 +81,23 @@ namespace ReBuzz.NativeMachine
             }
         }
 
+        // No time limit, but an engine that has ended does not keep anyone waiting.
+        internal void WaitForEngine(EventWaitHandle handle)
+        {
+            while (!handle.WaitOne(250))
+            {
+                if (stop)
+                    throw new ObjectDisposedException(null, "The engine has ended.");
+            }
+        }
+
         // No time limit for waiting. Needed for UI dialogs etc.
         internal void WaitHandlePongWaitOne()
         {
             if (!stop)
             {
-                WaitHandlePong.WaitOne();
+                // Stop() wakes one waiter only, and there can be several.
+                while (!WaitHandlePong.WaitOne(250) && !stop) { }
             }
         }
 
@@ -105,7 +116,7 @@ namespace ReBuzz.NativeMachine
             return true;
         }
 
-        private bool stop = false;
+        private volatile bool stop = false;
         public bool Stopped { get; set; }
 
         private readonly ThreadPriority priority;

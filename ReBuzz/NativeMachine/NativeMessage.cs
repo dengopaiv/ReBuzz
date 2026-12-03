@@ -5,6 +5,7 @@ using BuzzGUI.Interfaces;
 using ReBuzz.Audio;
 using ReBuzz.Common;
 using ReBuzz.Core;
+using ReBuzz.Diagnostics;
 using System;
 using System.Collections.Generic;
 using System.IO.MemoryMappedFiles;
@@ -100,6 +101,7 @@ namespace ReBuzz.NativeMachine
         public void MachineCrashed(MachineCore machine, Exception e)
         {
             this.ChannelListener.buzz.DCWriteLine(e.Message, DCLogLevel.Error);
+            CrashLog.MachineFailed(machine, this, e);
             machine.MachineDLL.IsCrashed = true;
             machine.Ready = false;
         }
@@ -173,8 +175,46 @@ namespace ReBuzz.NativeMachine
 
         int waitTime = 2000;
 
+        // For crash records: the last message on this channel.
+        int lastMessageId = -1;
+        long lastMessageTime;
+        bool lastMessageAnswered;
+
+        public bool HasMessages => lastMessageId >= 0;
+
+        protected void NoteMessage(int id)
+        {
+            lastMessageId = id;
+            lastMessageTime = Environment.TickCount64;
+            lastMessageAnswered = false;
+        }
+
+        /// <summary>"Audio: AudioTick, not answered (0.1 seconds)"</summary>
+        public string DescribeLastMessage()
+        {
+            if (lastMessageId < 0)
+                return "No message sent on " + Channel;
+
+            object name = Channel switch
+            {
+                ChannelType.AudioChannel => (AudioMessages)lastMessageId,
+                ChannelType.UIChannel => (UIMessages)lastMessageId,
+                ChannelType.MidiChannel => (MIDIMessages)lastMessageId,
+                _ => (HostMessages)lastMessageId
+            };
+            var seconds = ((Environment.TickCount64 - lastMessageTime) / 1000.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
+            return Channel == ChannelType.HostChannel
+                ? $"Last call from the machine to ReBuzz: {name}, {seconds} seconds earlier"
+                : lastMessageAnswered
+                    ? $"Last message on {Channel}: {name}, answered {seconds} seconds earlier"
+                    : $"Last message on {Channel}: {name}, not answered ({seconds} seconds)";
+        }
+
         public MessageContent DoSendMessage(MachineCore machine = null)
         {
+            if (sendMessageData.Count >= sizeof(int))
+                NoteMessage(System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(CollectionsMarshal.AsSpan(sendMessageData)));
+
             MessageContent msg;
             while (true)
             {
@@ -188,7 +228,7 @@ namespace ReBuzz.NativeMachine
                     {
                         bool success = ChannelListener.WaitHandlePongWaitOne(machine, waitTime);
                         if (!success)
-                            throw new Exception("Process hang. No response after " + waitTime + "ms.");
+                            throw new EngineHangException("Process hang. No response after " + waitTime + "ms.");
                     }
 
                     msg = DoReceiveReply(); // Reply read
@@ -209,12 +249,13 @@ namespace ReBuzz.NativeMachine
                     {
                         bool success = ChannelListener.WaitHandlePongWaitOne(machine, waitTime);
                         if (!success)
-                            throw new Exception("Process hang. No response after " + waitTime + "ms.");
+                            throw new EngineHangException("Process hang. No response after " + waitTime + "ms.");
                     }
                 }
             }
 
             receaveMessageTable = msg.ReceaveMessageData.ToArray();
+            lastMessageAnswered = !NativeHost.EngineEnded;
             return msg;
         }
 
@@ -242,7 +283,7 @@ namespace ReBuzz.NativeMachine
                     SetChannelState(ChannelState.sendbuffer);
                     SetMessageSize(0);
                     ChannelListener.WaitHandlePing.Set();
-                    ChannelListener.WaitHandlePong.WaitOne();
+                    ChannelListener.WaitForEngine(ChannelListener.WaitHandlePong);
                 }
                 else if (state == ChannelState.sendbuffer)
                 {
@@ -252,7 +293,7 @@ namespace ReBuzz.NativeMachine
                     // Request more
                     SetChannelState(ChannelState.replybuffer);
                     ChannelListener.WaitHandlePong.Set();
-                    ChannelListener.WaitHandlePing.WaitOne();
+                    ChannelListener.WaitForEngine(ChannelListener.WaitHandlePing);
                 }
                 else if (state == ChannelState.sendlastbuffer)
                 {
@@ -319,7 +360,7 @@ namespace ReBuzz.NativeMachine
                     bool done = CopyReplyMessageToSendBuffer();
 
                     ChannelListener.WaitHandlePing.Set();
-                    ChannelListener.WaitHandlePong.WaitOne();
+                    ChannelListener.WaitForEngine(ChannelListener.WaitHandlePong);
 
                     if (IsCallback())
                     {
@@ -371,7 +412,7 @@ namespace ReBuzz.NativeMachine
                     SetChannelState(ChannelState.sendbuffer);
 
                     ChannelListener.WaitHandlePong.Set();
-                    ChannelListener.WaitHandlePing.WaitOne();
+                    ChannelListener.WaitForEngine(ChannelListener.WaitHandlePing);
                 }
                 // Message from buzzengine
                 else if (state == ChannelState.sendbuffer)
@@ -382,7 +423,7 @@ namespace ReBuzz.NativeMachine
                     SetChannelState(ChannelState.replybuffer);
 
                     ChannelListener.WaitHandlePong.Set();
-                    ChannelListener.WaitHandlePing.WaitOne();
+                    ChannelListener.WaitForEngine(ChannelListener.WaitHandlePing);
                 }
                 else if (state == ChannelState.sendlastbuffer)
                 {
@@ -405,6 +446,7 @@ namespace ReBuzz.NativeMachine
                 this.receaveMessageTable = msg.ReceaveMessageData.ToArray();
                 offset = 0;
                 HostMessages uiMessageID = (HostMessages)GetMessageData<int>();
+                NativeHost.HostMessage.NoteMessage((int)uiMessageID);
                 switch (uiMessageID)
                 {
                     case HostMessages.HostDCWriteLine:

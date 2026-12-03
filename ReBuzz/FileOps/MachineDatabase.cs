@@ -61,11 +61,8 @@ namespace ReBuzz.FileOps
             string filepath = Path.Combine(buzzPath, @"gear\index.txt");
             try
             {
-                nativeMachineHost = new NativeMachine.NativeMachineHost("Index", buzzPath, dispatcher, engineSettings);
-                nativeMachineHost.InitHost(buzz, false); // 32 bit
-
-                nativeMachineHost64 = new NativeMachine.NativeMachineHost("Index64", buzzPath, dispatcher, engineSettings);
-                nativeMachineHost64.InitHost(buzz, true); // 64 bit
+                nativeMachineHost = StartHost(false);
+                nativeMachineHost64 = StartHost(true);
 
                 IndexMenu = ParseMenu(filepath);
                 nativeMachineHost.Dispose();
@@ -73,9 +70,16 @@ namespace ReBuzz.FileOps
             }
             catch (Exception ex)
             {
-                buzz.DCWriteLine(ex.InnerException.Message, DCLogLevel.Error);
+                buzz.DCWriteLine(ex.ToString(), DCLogLevel.Error);
                 MessageBox.Show(ex.Message);
             }
+        }
+
+        NativeMachine.NativeMachineHost StartHost(bool host64)
+        {
+            var host = new NativeMachine.NativeMachineHost(host64 ? "Index64" : "Index", buzzPath, dispatcher, engineSettings);
+            host.InitHost(buzz, host64);
+            return host;
         }
 
         public string GetLibName(int id)
@@ -231,20 +235,31 @@ namespace ReBuzz.FileOps
                 if (mInfo.Flags.HasFlag(MachineInfoFlags.USES_INSTRUMENTS))
                 {
                     bool is64Bit = (machineDll as MachineDLL).Is64Bit;
-                    var uiMessage = is64Bit ? nativeMachineHost64.UIMessage : nativeMachineHost.UIMessage;
+                    // A machine before this one may have crashed its engine.
+                    if (is64Bit && nativeMachineHost64.EngineEnded)
+                        nativeMachineHost64 = StartHost(true);
+                    else if (!is64Bit && nativeMachineHost.EngineEnded)
+                        nativeMachineHost = StartHost(false);
+                    var host = is64Bit ? nativeMachineHost64 : nativeMachineHost;
+                    var uiMessage = host.UIMessage;
                     if (uiMessage == null)
                         return paramID;     // host for this bitness is not part of this build
                     var machine = new MachineCore(buzz.SongCore, buzzPath, dispatcher, engineSettings, is64Bit);
                     if (!uiMessage.UILoadLibrarySync(buzz, machine, loaderLib, machineDll.Path))
                     {
                         buzz.DCWriteLine("Error loading machine: " + loaderLib, DCLogLevel.Error);
-                        return -1;
+                        return paramID;
                     }
                     uiMessage.UINewMISync(machine, loaderLib);
 
                     DatabaseEvent.Invoke("Building DB " + machineDll.Name);
                     IntPtr dllPtr = uiMessage.UIGetDLLPtr(machine, loaderLib);
                     var instruments = uiMessage.UIGetInstrumentList(machine, dllPtr);
+                    if (instruments == null || host.EngineEnded)
+                    {
+                        buzz.DCWriteLine("Error reading the instruments of " + loaderLib, DCLogLevel.Error);
+                        return paramID;
+                    }
 
                     var rootMenu = new MenuItemCore() { Text = loaderDisplayName, IsEnabled = true };
 

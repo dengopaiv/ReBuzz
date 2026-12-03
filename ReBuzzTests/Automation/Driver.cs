@@ -249,8 +249,32 @@ namespace ReBuzzTests.Automation
             reBuzzMachines = new ReBuzzMachines(reBuzzCore);
         }
 
+        /// <summary>
+        /// Scans the gear folders like ReBuzz does at the start, with a skip list of its own.
+        /// </summary>
+        internal ReBuzz.FileOps.XMLMachineDLLs ScanMachines(int timeout, bool retrySkipped = false) =>
+            ReBuzz.FileOps.MachineDLLScanner.Scan(reBuzzCore, reBuzzRootDir.ToString(), dispatcher, engineSettings,
+                reBuzzRootDir.ToString(), retrySkipped, timeout);
+
+        /// <summary>Puts a copy of the fake native generator into the gear folder under a name that says how it behaves.</summary>
+        public void AddGeneratorToScan(string fileName)
+        {
+            GearGeneratorsDir.Create();
+            var source = TestBinaries.Directory.AddFileName("FakeNativeGenerator.dll");
+            source.Copy(GearGeneratorsDir.AddFileName(fileName), true);
+        }
+
+        public void TouchGeneratorToScan(string fileName) =>
+            File.SetLastWriteTimeUtc(GearGeneratorsDir.AddFileName(fileName).ToString(), DateTime.UtcNow.AddMinutes(1));
+
+        public void AddBrokenDllToScan(string fileName) =>
+            File.WriteAllText(GearGeneratorsDir.AddFileName(fileName).ToString(), "not a DLL");
+
         public AbsoluteFilePath RandomSongPath(string extension = ".bmx") =>
             SongsDir.AddFileName($"{Guid.NewGuid():N}{extension}");
+
+        public void DeleteMachine(DynamicMachineController controller) =>
+            reBuzzCore.RemoveMachine(reBuzzMachines.GetSongCoreMachineInstance(controller.InstanceName));
 
         public void NewFile()
         {
@@ -291,7 +315,7 @@ namespace ReBuzzTests.Automation
             // the ReBuzzEngine binaries to the test directory.
 
             var reBuzzBinariesDirString =
-                File.ReadLines(AbsoluteDirectoryPath.OfExecutingAssembly().AddFileName("ReBuzzLocation.txt").ToString())
+                File.ReadLines(TestBinaries.Directory.AddFileName("ReBuzzLocation.txt").ToString())
                     .First().OrThrow();
             var reBuzzBinariesDir = AbsoluteDirectoryPath.Value(reBuzzBinariesDirString);
 

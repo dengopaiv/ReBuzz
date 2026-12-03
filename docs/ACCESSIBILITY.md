@@ -421,6 +421,30 @@ View menu (Alt, then V), Preferences..., the General page.
 | AllowNetworkAccess | **false** | ReBuzz makes no network connections unless enabled (update check, machine database download, online machine search). |
 | WaveEditorPositionUnit, WaveEditorSnippetWhenMoving, WaveEditorHitSensitivity, WaveEditorChopNames, WaveEditorAfterChop | Seconds, Off, Medium, SourceAndNumber, SelectToNextHit | Waveform editor choices, see above. |
 
+## Logs and crashes
+
+Everything here stays on your computer: ReBuzz sends nothing, and it takes itself and its machine engines out of
+Windows Error Reporting (for your Windows user), so Windows doesn't send their crashes to Microsoft either.
+
+- **Spoken:** "Rout 909 crashed", or "Rout 909 stopped responding" when a machine gives no answer for 2 seconds
+  while making sound. "X error" means that a .NET machine failed for a moment and ReBuzz went on.
+- **Help menu** (Alt, then H): **Open Log Folder** opens `%APPDATA%\ReBuzz\Logs` in Explorer. **Copy Last Crash
+  Details** puts the latest crash record on the clipboard as text and says which crash it is.
+- `ReBuzz <date>.log`: one per session, the last 10 are kept. It has ReBuzz's and the engines' messages, machines
+  being created and deleted, songs being opened, and every DLL of a machine scan before it is tried. Each line is
+  written at once.
+- `Crash <date> <machine>.txt`: one per crash, the last 20 are kept. It has the machine, its DLL, 32 or 64-bit, the
+  error in words ("access violation"), the DLL and place where it happened, the call stack, what the machine was
+  last asked to do and the last log lines. For an error in ReBuzz itself it has the full stack trace. If the
+  session before ended without closing (a hard crash, or ReBuzz was killed), the next start records that.
+- `Crash <date> <machine>.dmp`: the engine's memory dump, for a debugger. Heap corruption, and abort() in a machine
+  with its C runtime built in, end the process at once; then there is a record but no dump and no call stack.
+
+A machine DLL that crashes the engine during a scan, or doesn't answer for 30 seconds, is recorded and skipped, and
+the scan goes on. ReBuzz then says which ones could not be scanned. They are left out of later scans until the file
+changes; the list is `%APPDATA%\ReBuzz\ScanSkip.txt`. **Rescan machines**, in the Machine menu,
+always scans everything again and retries them.
+
 ## Building
 
 ReBuzz itself is x64 only. The 32-bit engine (`bin32\ReBuzzEngine32.exe`) is built too: ReBuzz starts it

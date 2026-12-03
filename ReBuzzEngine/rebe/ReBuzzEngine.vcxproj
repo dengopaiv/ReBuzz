@@ -197,6 +197,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\dsplib\dsplib.h" />
+    <ClInclude Include="CrashHandler.h" />
     <ClInclude Include="ReBuzzEngine.h" />
     <ClInclude Include="Machine.h" />
     <ClInclude Include="MachineDLL.h" />
@@ -210,6 +211,7 @@
   <ItemGroup>
     <ClCompile Include="ReBuzzEngine.cpp" />
     <ClCompile Include="Callbacks.cpp" />
+    <ClCompile Include="CrashHandler.cpp" />
     <ClCompile Include="mdkimp.cpp" />
     <ClCompile Include="osctbl.cpp" />
     <ClCompile Include="stdafx.cpp">

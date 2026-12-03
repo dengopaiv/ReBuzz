@@ -80,6 +80,7 @@ namespace ReBuzz.NativeMachine
             {
                 lock (UIMessageLock)
                 {
+                    NativeHost.CurrentLibrary = path;
                     Reset();
                     SetMessageData((int)UIMessages.UILoadLibrary);
                     SetMessageData(libname);

@@ -226,6 +226,8 @@ namespace BuzzGUI.ToolBar
         public SimpleCommand SaveFileAsCommand { get; private set; }
         public SimpleCommand ExitCommand { get; private set; }
         public SimpleCommand AboutCommand { get; private set; }
+        public SimpleCommand OpenLogFolderCommand { get; private set; }
+        public SimpleCommand CopyLastCrashCommand { get; private set; }
         public SimpleCommand CutCommand { get; private set; }
         public SimpleCommand CopyCommand { get; private set; }
         public SimpleCommand PasteCommand { get; private set; }
@@ -360,6 +362,18 @@ namespace BuzzGUI.ToolBar
             {
                 CanExecuteDelegate = x => { return buzz.CanExecuteCommand(BuzzCommand.About); },
                 ExecuteDelegate = x => { buzz.ExecuteCommand(BuzzCommand.About); }
+            };
+
+            OpenLogFolderCommand = new SimpleCommand
+            {
+                CanExecuteDelegate = x => true,
+                ExecuteDelegate = x => { buzz.ExecuteCommand(BuzzCommand.OpenLogFolder); }
+            };
+
+            CopyLastCrashCommand = new SimpleCommand
+            {
+                CanExecuteDelegate = x => true,
+                ExecuteDelegate = x => { buzz.ExecuteCommand(BuzzCommand.CopyLastCrash); }
             };
 
             CutCommand = new SimpleCommand
@@ -671,6 +685,9 @@ namespace BuzzGUI.ToolBar
                     Children = new MenuItemVM[]
                     {
                         new MenuItemVM() { Text = "_Contents...", Command = HelpCommand },
+                        new MenuItemVM() { IsSeparator = true },
+                        new MenuItemVM() { Text = "Open _Log Folder", Command = OpenLogFolderCommand },
+                        new MenuItemVM() { Text = "Copy Last C_rash Details", Command = CopyLastCrashCommand },
                         new MenuItemVM() { IsSeparator = true },
                         new MenuItemVM() { Text = "_About ReBuzz...", Command = AboutCommand },
                     }

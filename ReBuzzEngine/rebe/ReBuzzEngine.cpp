@@ -6,6 +6,7 @@
 #include <ObjBase.h>
 #include "ReBuzzEngine.h"
 #include "Machine.h"
+#include "CrashHandler.h"
 #include "../dsplib/dsplib.h"
 
 #pragma comment(linker, "/manifestdependency:\"type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'\"")
@@ -157,13 +158,15 @@ void UIReceive(IPC::Message const &msg, IPC::Message &reply)
 		string path = r.ReadString();
 
 		auto h = ::LoadLibrary(path.c_str());
+		string error = h == NULL ? GetLastErrorMessage() : "";	// before anything else changes the last error
+		CrashHandler::Refresh();
 
 		if (h == NULL)
 		{
 			DCWrite("[MM32] LoadLibrary failed '%s'", path.c_str());
 
 			string msg = "LoadLibrary(\"" + path + "\") failed.\n\n";
-			msg += GetLastErrorMessage();
+			msg += error;
 			// ::MessageBox(NULL, msg.c_str(), "Buzz", MB_OK);
 
 			reply.WritePtr(0);
@@ -199,6 +202,7 @@ void UIReceive(IPC::Message const &msg, IPC::Message &reply)
 
 		auto dll = dlls[libname];
 		CMachine* pmac = new CMachine(*dll);
+		CrashHandler::Refresh();
 		pmac->pInterface->pMasterInfo = &g_MasterInfo;
 		pmac->pInterface->pCB = new CMachineCallbacks();
 		((CMachineCallbacks*)pmac->pInterface->pCB)->pMachine = pmac;
@@ -1008,6 +1012,8 @@ int APIENTRY _tWinMain(_In_ HINSTANCE hInstance,
                      _In_ LPTSTR    lpCmdLine,
                      _In_ int       nCmdShow)
 {
+	CrashHandler::Install();
+
     //CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
 	CoInitialize(NULL);
 

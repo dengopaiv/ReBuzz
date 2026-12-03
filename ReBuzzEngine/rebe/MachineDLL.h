@@ -9,6 +9,7 @@ class MachineDLL
 public:
 	MachineDLL(string path, string libname, HINSTANCE h)
 	{
+		pInfo = NULL;
 		pInfoRef = NULL;
 		LibName = libname;
 		LibHandle = h;

@@ -3,6 +3,7 @@ using BuzzGUI.Common.Settings;
 using BuzzGUI.Interfaces;
 using BuzzGUI.ParameterWindow;
 using ReBuzz.Core;
+using ReBuzz.Diagnostics;
 using ReBuzz.ManagedMachine;
 using ReBuzz.NativeMachine;
 using System;
@@ -120,6 +121,9 @@ namespace ReBuzz.MachineManagement
                 string name = machineName != null ? machineName : mDll.Info.ShortName;
                 buzz.RenameMachine(machine, name);
 
+                var kind = mDll.IsManaged ? ".NET" : mDll.Is64Bit ? "64-bit" : "32-bit";
+                SessionLog.Info($"Creating machine {machine.Name}: {libName}, {kind}, {mDll.Path}" + (string.IsNullOrEmpty(instrument) ? "" : ", instrument " + instrument));
+
                 if (mDll.IsManaged)
                 {
                     CreateManagedMachine(machine, trackCount, data);
@@ -128,6 +132,8 @@ namespace ReBuzz.MachineManagement
                 {
                     CreateNativeMachine(machine, instrument, trackCount, data, callInit);
                 }
+
+                SessionLog.Info($"Created machine {machine.Name}" + (machine.MachineDLL.IsCrashed ? ", but it crashed" : ""));
 
                 buzz.AddMachine(machine);
 
@@ -234,6 +240,7 @@ namespace ReBuzz.MachineManagement
             if (nativeMachineHost.IsHostMissing)
                 throw new InvalidOperationException((machine.MachineDLL.Is64Bit ? "64" : "32") + "-bit machine host is not installed, cannot load " + machine.MachineDLL.Name);
 
+            nativeMachineHost.CurrentMachine = machine;
             machine.InstrumentName = instrument;
             var uiMessage = nativeMachineHost.UIMessage;
             var audioMessage = nativeMachineHost.AudioMessage;
@@ -294,6 +301,8 @@ namespace ReBuzz.MachineManagement
             {
                 ValidateMachineStructures(machine, trackCount);
             }
+
+            nativeMachineHost.CurrentMachine = null;    // the machine manager knows it now
         }
 
         internal void CallInit(MachineCore machine, byte[] data, int trackCount, bool askSkip = false)
