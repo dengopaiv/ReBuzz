@@ -1,5 +1,5 @@
 <#
-  Builds ReBuzz (x64, Release) and puts the runnable result in .\dist.
+  Builds ReBuzz (x64, Release, with the 32-bit engine for old machines) and puts the runnable result in .\dist.
 
   .\build-dist.ps1            build, then refresh dist
   .\build-dist.ps1 -NoBuild   only refresh dist from the last build

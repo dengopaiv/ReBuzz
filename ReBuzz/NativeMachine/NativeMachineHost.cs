@@ -51,17 +51,22 @@ namespace ReBuzz.NativeMachine
             this.engineSettings = engineSettings;
         }
 
+        static string HostPath(string buzzPath, bool host64) =>
+            buzzPath + (host64 ? "\\bin64\\ReBuzzEngine64.exe" : "\\bin32\\ReBuzzEngine32.exe");
+
+        public static bool HostExists(string buzzPath, bool host64) => System.IO.File.Exists(HostPath(buzzPath, host64));
+
         public void InitHost(ReBuzzCore buzz, bool host64)
         {
             if (IsConnected)
                 return;
 
             Host64 = host64;
-            string path = host64 ? buzzPath + "\\bin64\\ReBuzzEngine64.exe" : buzzPath + "\\bin32\\ReBuzzEngine32.exe";
+            string path = HostPath(buzzPath, host64);
 
-            // x64-only builds do not ship the 32-bit bridge. Leave the host unconnected
-            // (UIMessage stays null) so callers can skip 32-bit machines instead of failing.
-            if (!System.IO.File.Exists(path))
+            // A build without the 32-bit engine: leave the host unconnected (UIMessage stays null)
+            // so callers can skip 32-bit machines instead of failing.
+            if (!HostExists(buzzPath, host64))
             {
                 IsHostMissing = true;
                 buzz.DCWriteLine("Native machine host not found, " + (host64 ? "64" : "32") + "-bit machines are unavailable: " + path, DCLogLevel.Warning);

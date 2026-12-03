@@ -47,6 +47,12 @@ namespace ReBuzzTests.Automation
             addMachineActions.Add((scanner, reBuzz) => scanner.AddPrecompiledMachine(reBuzz, info, gearEffectsDir));
         }
 
+        public void AddShippedMachine(ShippedNativeMachineInfo info)
+        {
+            var targetDir = info.IsEffect ? gearEffectsDir : gearGeneratorsDir;
+            addMachineActions.Add((scanner, reBuzz) => scanner.AddShippedMachine(reBuzz, info, targetDir));
+        }
+
         public void AddDynamicEffect(IDynamicTestMachineInfo info)
         {
             AddDynamicMachine(info, gearEffectsDir);

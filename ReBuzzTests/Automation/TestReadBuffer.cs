@@ -30,6 +30,12 @@ namespace ReBuzzTests.Automation
                 ExpectedSampleValue.AreEqual);
         }
 
+        public void AssertIsAudible()
+        {
+            buffer.Take(countRead).Should().OnlyContain(s => !float.IsNaN(s) && !float.IsInfinity(s));
+            buffer.Take(countRead).Max(Math.Abs).Should().BeGreaterThan(0.0001f);
+        }
+
         private static IEnumerable<Sample> ConvertToSamples(float[] buffer)
         {
             return buffer

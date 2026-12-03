@@ -46,7 +46,9 @@ namespace ReBuzz.FileOps
                         filepath = Path.Combine(buzzPath, @"Gear\Generators");
                         var generatorDllFiles = GetDllList(filepath);
                         if (Global.GeneralSettings.PluginRescanStrategy == PluginRescanStrategyType.Always ||
-                            (Global.GeneralSettings.PluginRescanStrategy == PluginRescanStrategyType.WhenChanged && (xmlMachines.NumDLLsInEffectsFolder != effectDllFiles.Count || xmlMachines.NumDLLsGeneratorsFolder != generatorDllFiles.Count)))
+                            (Global.GeneralSettings.PluginRescanStrategy == PluginRescanStrategyType.WhenChanged && (xmlMachines.NumDLLsInEffectsFolder != effectDllFiles.Count || xmlMachines.NumDLLsGeneratorsFolder != generatorDllFiles.Count ||
+                             // The 32-bit engine was added since the scan, which skipped all 32-bit machines (or it was removed).
+                             xmlMachines.Scanned32Bit != NativeMachine.NativeMachineHost.HostExists(buzzPath, false))))
                         {
                             xmlMachines = RescanMachineDLLs(buzz, buzzPath, dispatcher, engineSettings);
                         }
@@ -211,6 +213,7 @@ namespace ReBuzz.FileOps
             XMLMachineDLLs machineDLLs = new XMLMachineDLLs();
             machineDLLs.NumDLLsInEffectsFolder = effectDllFiles.Count;
             machineDLLs.NumDLLsGeneratorsFolder = generatorDllFiles.Count;
+            machineDLLs.Scanned32Bit = !nativeMachineHost.IsHostMissing;
 
             List<XMLMachineDLL> effectsList = ValidateDlls(buzz, nativeMachineHost, nativeMachineHost64, effectDllFiles, buzzPath, dispatcher, engineSettings);
             List<XMLMachineDLL> generatorsList = ValidateDlls(buzz, nativeMachineHost, nativeMachineHost64, generatorDllFiles, buzzPath, dispatcher, engineSettings);
@@ -436,6 +439,9 @@ namespace ReBuzz.FileOps
     {
         public int NumDLLsInEffectsFolder { get; set; }
         public int NumDLLsGeneratorsFolder { get; set; }
+
+        // False also for caches written before this was recorded.
+        public bool Scanned32Bit { get; set; }
 
         public XMLMachineDLL[] EffectMachineDLLs { get; set; }
         public XMLMachineDLL[] GeneratorMachineDLLs { get; set; }

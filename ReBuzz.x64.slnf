@@ -24,6 +24,7 @@
       "3rdParty\\serilog\\serilog.csproj",
       "3rdParty\\serilog\\Serilog.Sinks.RichTextBox.Wpf.csproj",
       "ReBuzzEngine\\rebe\\ReBuzzEngine.vcxproj",
+      "ReBuzzEngine32\\ReBuzzEngine32.vcxproj",
       "ModernPatternEditor\\ModernPatternEditor.NET\\ModernPatternEditor.NET.csproj",
       "RunTime\\RuntimeFiles.vcxproj",
       "Machines\\MidiOutput\\MidiOutput.csproj",

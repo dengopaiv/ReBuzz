@@ -38,8 +38,8 @@ The results go to `build\accessibility-audit\`:
 | `focus.log` | Every keyboard focus change in ReBuzz (`REBUZZ_FOCUS_LOG`), including what a screen reader is told; names the Tab stops UI Automation can't see. |
 | `speech.log` | Everything ReBuzz announced (`REBUZZ_SPEECH_LOG`). |
 
-The catalogue holds only the machines the x64 build can load: 64-bit native machines and the managed
-(".NET") ones. The 32-bit DLLs in `Gear` are not offered.
+The catalogue holds the machines ReBuzz can load: 64-bit native, managed (".NET") and 32-bit ones (the last
+need `bin32\ReBuzzEngine32.exe`).
 
 `-Probe script.ps1` dot-sources a script in each machine window after the audit, to try keys there: it gets
 `$h` (the window), `Press`, `Log`, `Last-Focus` and the rest of `AuditRunner.ps1`. Menus and other popups

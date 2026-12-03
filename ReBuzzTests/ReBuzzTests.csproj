@@ -63,6 +63,14 @@
     <Exec Command="IF EXIST obj rmdir obj" />
   </Target>
 
+  <!-- The native projects' DLLs aren't copied by the references above. -->
+  <Target Name="CopyFakeNativeMachines" AfterTargets="Build">
+    <ItemGroup>
+      <FakeNativeMachine Include="$(SolutionDir)build\$(Configuration)\$(Platform)\FakeNative*\bin\FakeNative*.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(FakeNativeMachine)" DestinationFolder="$(OutputPath)" SkipUnchangedFiles="true" />
+  </Target>
+
   <!-- 
   This small snippet saves a path that requires some build-time info
   so that the tests can read it and use it to find the ReBuzzEngine files.

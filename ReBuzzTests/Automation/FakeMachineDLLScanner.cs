@@ -57,6 +57,17 @@ namespace ReBuzzTests.Automation
             machineDllsByName[machineDll.Name] = machineDll;
         }
 
+        /// <summary>
+        /// Adds a machine as it is in the RunTime/Gear folder of the sources, which is what ReBuzz ships.
+        /// </summary>
+        public void AddShippedMachine(ReBuzzCore reBuzz, ShippedNativeMachineInfo info, AbsoluteDirectoryPath targetDir)
+        {
+            var target = targetDir.AddFileName(info.DllName);
+            info.SourceFile.Copy(target);
+            var machineDll = info.GetMachineDll(reBuzz, target);
+            machineDllsByName[machineDll.Name] = machineDll;
+        }
+
         public Dictionary<string, MachineDLL> GetMachineDLLs(ReBuzzCore buzz, string buzzPath)
         {
             return machineDllsByName;

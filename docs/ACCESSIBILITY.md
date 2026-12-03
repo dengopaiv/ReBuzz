@@ -421,7 +421,10 @@ View menu (Alt, then V), Preferences..., the General page.
 | AllowNetworkAccess | **false** | ReBuzz makes no network connections unless enabled (update check, machine database download, online machine search). |
 | WaveEditorPositionUnit, WaveEditorSnippetWhenMoving, WaveEditorHitSensitivity, WaveEditorChopNames, WaveEditorAfterChop | Seconds, Off, Medium, SourceAndNumber, SelectToNextHit | Waveform editor choices, see above. |
 
-## Building (x64 only)
+## Building
+
+ReBuzz itself is x64 only. The 32-bit engine (`bin32\ReBuzzEngine32.exe`) is built too: ReBuzz starts it
+to run 32-bit Buzz machines, which is what most old machines are.
 
 Needs Visual Studio 2022 or newer with the "C++ MFC for latest build tools" component.
 
@@ -433,9 +436,10 @@ Or run `.\build-dist.ps1`: it builds the same way and keeps the latest runnable 
 `dist\` (not in git). Start ReBuzz from `dist\ReBuzz.exe`; `dist\BUILD-INFO.txt` says which
 commit it was built from. `.\build-dist.ps1 -NoBuild` only refreshes `dist` from the last build.
 
-`ReBuzz.x64.slnf` leaves out:
-- `ReBuzzEngine32` (32-bit bridge). Without it 32-bit Buzz machines are skipped; ReBuzz logs a warning and keeps running.
-- `ReBuzzPatternXP` (optional native pattern editor; its submodule uses `std::tr1`, which the newest MSVC no longer has).
+If `bin32\ReBuzzEngine32.exe` is missing, 32-bit machines are skipped; ReBuzz logs a warning and keeps running.
+With the default rescan setting, ReBuzz rescans the machines by itself when the engine has been added or removed.
+
+`ReBuzz.x64.slnf` leaves out `ReBuzzPatternXP` (optional native pattern editor; its submodule uses `std::tr1`, which the newest MSVC no longer has).
 
 ## Developing and testing without a screen reader
 
@@ -463,7 +467,8 @@ keys, the standard parameter window's menu and number box) or the pattern and se
 dotnet test build\Release\x64\ReBuzzTests\bin\x64\Release\net10.0-windows10.0.26100.0\ReBuzzTests.dll --filter "FullyQualifiedName~EnvelopePointEditorTests|FullyQualifiedName~WaveAnalysisTests|FullyQualifiedName~DecibelStepsTests"
 ```
 
-The native-machine tests in ReBuzzTests fail in the x64-only build, because `FakeNativeGenerator.dll` isn't built.
+`Native32BitMachineTests` runs 32-bit machines from `RunTime\Gear` in the 32-bit engine and checks that they can
+be heard.
 
 Code:
 - `ReBuzzGUI/BuzzGUI.Common/Accessibility/ScreenReader.cs`: `ScreenReader.Announce(text)`, usable from any GUI project.

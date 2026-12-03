@@ -215,7 +215,7 @@ namespace ReBuzzTests.Automation
             {
                 TestContext.Out.WriteLine($"PropertyChanged: {args.PropertyName}");
             });
-            initialization.StartReBuzzEngineStep2(nint.MaxValue);
+            initialization.StartReBuzzEngineStep2(int.MaxValue);
             initialization.StartReBuzzEngineStep3(engineSettings, this);
             initialization.StartReBuzzEngineStep4(
                 new FakeMachineDb(),
@@ -422,6 +422,25 @@ namespace ReBuzzTests.Automation
             reBuzzMachines.GetSongCoreMachineInstance(controller.InstanceName).DLL.IsCrashed.Should().BeTrue();
             reBuzzMachines.GetMachineManagerMachine(controller.InstanceName).MachineDLL
                 .IsCrashed.Should().BeTrue();
+        }
+
+        public void AssertMachineRunsIn(DynamicMachineController controller, string hostProcessName)
+        {
+            var machine = reBuzzMachines.GetMachineManagerMachine(controller.InstanceName);
+            machine.DLL.IsCrashed.Should().BeFalse();
+            machine.Ready.Should().BeTrue();
+            reBuzzCore.MachineManager.NativeMachines[machine].childProcess.ProcessName.Should().Be(hostProcessName);
+        }
+
+        /// <summary>
+        /// Plays a note on the machine's first track and leaves the other parameters at their defaults.
+        /// </summary>
+        public void PlayNote(DynamicMachineController controller, int note)
+        {
+            var machine = reBuzzMachines.GetSongCoreMachineInstance(controller.InstanceName);
+            machine.ParameterGroups.SelectMany(g => g.Parameters)
+                .First(p => p.Type == ParameterType.Note).SetValue(0, note);
+            machine.SendControlChanges();
         }
 
         /// <summary>
