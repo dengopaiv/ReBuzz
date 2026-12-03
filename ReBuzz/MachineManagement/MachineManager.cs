@@ -980,8 +980,10 @@ namespace ReBuzz.MachineManagement
                 var machineHost = ManagedMachines[machine];
                 machineHost.Stop();
             }
-            else if (nativeMachines.ContainsKey(machine))
+            else if (machine.Ready && nativeMachines.ContainsKey(machine))
             {
+                // Not before CallInit: machines set up their memory in Init, and Stop may use it. A song that fails to
+                // load leaves machines like that behind.
                 nativeMachines[machine].UIMessage.UIStop(machine);
             }
         }

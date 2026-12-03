@@ -412,6 +412,17 @@ namespace ReBuzzTests.Automation
             }
         }
 
+        public void AssertChangesAreTracked()
+        {
+            using (new AssertionScope())
+            {
+                reBuzzCore.IsLoadingSong.Should().BeFalse();
+                reBuzzCore.Modified.Should().BeFalse();
+                reBuzzCore.SetModifiedFlag();
+                reBuzzCore.Modified.Should().BeTrue();
+            }
+        }
+
         public void AssertNoErrorsReportedToUser()
         {
             using (new AssertionScope())

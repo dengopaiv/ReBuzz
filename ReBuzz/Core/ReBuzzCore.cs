@@ -1368,59 +1368,68 @@ namespace ReBuzz.Core
             if (CheckSaveSong())
             {
                 masterLoading = true;
-
-                SessionLog.Info("Opening song " + filename);
-                DeleteBackup();
-                NewSong();
-
-                bool playing = Playing;
-                Playing = false;
-
-                IReBuzzFile bmxFile = GetReBuzzFile(filename);
-
                 try
                 {
-                    bmxFile.FileEvent += (type, eventText, o) =>
+                    LoadSongFile(filename);
+                }
+                finally
+                {
+                    // Also when the song could not be loaded: changes are not marked as unsaved until this is cleared
+                    dispatcher.BeginInvoke(() =>
                     {
-                        FileEvent?.Invoke(type, eventText, o);
-                    };
-
-                    OpenFile.Invoke(filename);
-                    bmxFile.Load(filename);
+                        masterLoading = false;
+                        Modified = false;
+                    });
                 }
-                catch (Exception e)
-                {
-                    SessionLog.Error("Error loading " + filename + ": " + e);
-                    userMessages.Error(e.InnerException == null ? e.Message : e.InnerException.Message, "Error loading " + filename, e);
-                    bmxFile.EndFileOperation(false);
-                    NewSong();
-                    return;
-                }
-
-                SessionLog.Info($"Opened song {filename}, {SongCore.MachinesList.Count} machines");
-                SongCore.SongName = filename;
-                UpdateRecentFilesList(filename);
-                if (OpenSong != null)
-                {
-                    OpenSongCore os = new OpenSongCore();
-                    os.Song = songCore;
-                    var subSelections = bmxFile.GetSubSections();
-                    foreach (var sub in subSelections)
-                    {
-                        os.AddStream(sub.Key, sub.Value);
-                    }
-
-                    OpenSong.Invoke(os);
-                }
-                SongCore.PlayPosition = 0;
-
-                dispatcher.BeginInvoke(() =>
-                {
-                    masterLoading = false;
-                    Modified = false;
-                });
-
             }
+        }
+
+        void LoadSongFile(string filename)
+        {
+            SessionLog.Info("Opening song " + filename);
+            DeleteBackup();
+            NewSong();
+
+            bool playing = Playing;
+            Playing = false;
+
+            IReBuzzFile bmxFile = GetReBuzzFile(filename);
+
+            try
+            {
+                bmxFile.FileEvent += (type, eventText, o) =>
+                {
+                    FileEvent?.Invoke(type, eventText, o);
+                };
+
+                OpenFile.Invoke(filename);
+                bmxFile.Load(filename);
+            }
+            catch (Exception e)
+            {
+                SessionLog.Error("Error loading " + filename + ": " + e);
+                userMessages.Error(e.InnerException == null ? e.Message : e.InnerException.Message, "Error loading " + filename, e);
+                bmxFile.EndFileOperation(false);
+                NewSong();
+                return;
+            }
+
+            SessionLog.Info($"Opened song {filename}, {SongCore.MachinesList.Count} machines");
+            SongCore.SongName = filename;
+            UpdateRecentFilesList(filename);
+            if (OpenSong != null)
+            {
+                OpenSongCore os = new OpenSongCore();
+                os.Song = songCore;
+                var subSelections = bmxFile.GetSubSections();
+                foreach (var sub in subSelections)
+                {
+                    os.AddStream(sub.Key, sub.Value);
+                }
+
+                OpenSong.Invoke(os);
+            }
+            SongCore.PlayPosition = 0;
         }
 
         internal void ImportSong(float x, float y)

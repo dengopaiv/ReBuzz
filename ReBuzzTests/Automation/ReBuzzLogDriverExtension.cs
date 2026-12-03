@@ -2,11 +2,15 @@ using AwesomeAssertions;
 using Serilog.Events;
 using Serilog.Parsing;
 using System;
+using System.Linq;
 
 namespace ReBuzzTests.Automation
 {
     public class ReBuzzLogDriverExtension(InMemorySink sink)
     {
+        /// <summary>How many log lines so far contain the text. The log is shared by all tests: compare two counts.</summary>
+        public int CountOf(string text) => sink.Entries.Count(e => e.RenderMessage().Contains(text));
+
         public void AssertLogContainsInvalidPointerMessage()
         {
             sink.Entries.Should()
