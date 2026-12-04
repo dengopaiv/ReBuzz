@@ -73,7 +73,10 @@ Machine list view (three panes: machines, connections, parameters):
 | Escape | Back to the machine list (from connections or parameters) |
 | Up/Down, first letter | Move between machines |
 | Ctrl+Shift+N | New machine (searchable list: type to filter, Enter to create) |
-| Delete | Delete machine |
+| Shift+Up/Down, Ctrl+Space, Ctrl+A | Select several machines (Ctrl+Up/Down move without selecting, Ctrl+Space adds or removes one) |
+| Delete | Delete the selected machines (never Master) |
+| Ctrl+X / Ctrl+C / Ctrl+V | Cut / copy / paste the selected machines, with their connections to each other, patterns and sequences. Same clipboard as the graphical view, so they paste in another song too |
+| Ctrl+D / Ctrl+Shift+D | Clone the selected machines / clone with patterns and sequences |
 | Ctrl+R | Rename |
 | Ctrl+T / Ctrl+Shift+T | Connect output to... / connect input from... |
 | Ctrl+M / Ctrl+L / Ctrl+B | Mute / solo / bypass |
@@ -548,7 +551,6 @@ Code:
 - The ADSR button in the wave parameters (it does nothing in ReBuzz yet).
 - Native plugin windows the plugin draws itself (they expose nothing to screen readers).
 - The dialogs some waveform edits open (gain, pitch, tempo, rate, noise suppression) are ReBuzz's own and not yet checked with a screen reader.
-- Copy/paste of machines in the machine list.
 
 Not planned: VST plugins (hosted by Polac VST machines) and their windows. This fork is about Buzz machines;
 use a host such as REAPER for VST plugins.

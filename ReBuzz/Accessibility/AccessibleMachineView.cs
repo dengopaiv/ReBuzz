@@ -32,7 +32,8 @@ namespace ReBuzz.Accessibility
     {
         public const string KeyboardHelp =
             "Machine menu or Applications key for all actions. Control+Tab moves between machines, connections and parameters. " +
-            "Control+Shift+N new machine, Delete removes it, Control+T connect output, Control+M mute, Enter goes to parameters.";
+            "Control+Shift+N new machine, Delete removes it, Control+T connect output, Control+M mute, Enter goes to parameters. " +
+            "Shift+arrows select several machines; Control+X, C and V cut, copy and paste them, Control+D clones.";
 
         readonly ReBuzzCore buzz;
         readonly IMachineGraph graph;
@@ -72,12 +73,20 @@ namespace ReBuzz.Accessibility
 
             Func<bool> hasMachine = () => SelectedMachine != null;
             Func<bool> hasConnection = () => SelectedConnection != null;
+            Func<bool> hasDeletable = () => SelectedMachines.Any(m => !IsMaster(m));
 
             MachineCommands = new List<ViewCommand>
             {
                 new() { Header = "_New machine...", Gesture = "Ctrl+Shift+N", Key = Key.N, Modifiers = ModifierKeys.Control | ModifierKeys.Shift, Execute = NewMachine },
                 new() { Header = "Re_name...", Gesture = "Ctrl+R", Key = Key.R, Modifiers = ModifierKeys.Control, Execute = RenameSelectedMachine, CanExecute = hasMachine },
-                new() { Header = "_Delete", Gesture = "Delete", Execute = DeleteSelectedMachine, CanExecute = () => SelectedMachine != null && !IsMaster(SelectedMachine) },
+                new() { Header = "_Delete", Gesture = "Delete", Execute = DeleteSelectedMachine, CanExecute = hasDeletable },
+                ViewCommand.Separator,
+                // Ctrl+X/C/V are the main window's Edit commands; it passes them to ClipboardCommand.
+                new() { Header = "C_ut", Gesture = "Ctrl+X", Execute = CutSelected, CanExecute = hasDeletable },
+                new() { Header = "_Copy", Gesture = "Ctrl+C", Execute = CopySelected, CanExecute = hasDeletable },
+                new() { Header = "_Paste", Gesture = "Ctrl+V", Execute = PasteMachines, CanExecute = ClipboardHasMachines },
+                new() { Header = "C_lone", Gesture = "Ctrl+D", Key = Key.D, Modifiers = ModifierKeys.Control, Execute = () => CloneSelected(false), CanExecute = hasDeletable },
+                new() { Header = "Clone w_ith patterns", Gesture = "Ctrl+Shift+D", Key = Key.D, Modifiers = ModifierKeys.Control | ModifierKeys.Shift, Execute = () => CloneSelected(true), CanExecute = hasDeletable },
                 ViewCommand.Separator,
                 new() { Header = "Connect output _to...", Gesture = "Ctrl+T", Key = Key.T, Modifiers = ModifierKeys.Control, Execute = () => ConnectSelected(outgoing: true), CanExecute = hasMachine },
                 new() { Header = "Connect input _from...", Gesture = "Ctrl+Shift+T", Key = Key.T, Modifiers = ModifierKeys.Control | ModifierKeys.Shift, Execute = () => ConnectSelected(outgoing: false), CanExecute = hasMachine },
@@ -87,7 +96,7 @@ namespace ReBuzz.Accessibility
                 new() { Header = "_Bypass", Gesture = "Ctrl+B", Key = Key.B, Modifiers = ModifierKeys.Control, Execute = () => ToggleSelected(m => m.IsBypassed = !m.IsBypassed), CanExecute = hasMachine, IsChecked = () => SelectedMachine?.IsBypassed == true },
                 ViewCommand.Separator,
                 new() { Header = "_Edit patterns", Gesture = "Ctrl+E", Key = Key.E, Modifiers = ModifierKeys.Control, Execute = EditPatternsOfSelected, CanExecute = hasMachine },
-                new() { Header = "_Parameters", Gesture = "Enter", Execute = () => FocusPane(Pane.Parameters), CanExecute = hasMachine },
+                new() { Header = "Pa_rameters", Gesture = "Enter", Execute = () => FocusPane(Pane.Parameters), CanExecute = hasMachine },
                 new() { Header = "Machine _window", Gesture = "Ctrl+W", Key = Key.W, Modifiers = ModifierKeys.Control, Execute = OpenMachineWindow, CanExecute = hasMachine },
                 ViewCommand.Separator,
                 new() { Header = "Resc_an machines", Execute = RescanMachines },
@@ -109,7 +118,9 @@ namespace ReBuzz.Accessibility
             root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star) });
 
             // ---- Machines pane: list first, then its buttons (that is also the Tab order)
-            machineList = new ListBox { ItemsSource = machines, DisplayMemberPath = nameof(MachineItem.Description) };
+            // Extended: Shift+arrows and Ctrl+Space select several machines (for cut, copy, clone and delete);
+            // the connections and parameters show the first selected one.
+            machineList = new ListBox { ItemsSource = machines, DisplayMemberPath = nameof(MachineItem.Description), SelectionMode = SelectionMode.Extended };
             machineList.ItemContainerStyle = NamedItemStyle(nameof(MachineItem.Description));
             AutomationProperties.SetName(machineList, "Machines");
             AutomationProperties.SetHelpText(machineList, KeyboardHelp);
@@ -216,6 +227,21 @@ namespace ReBuzz.Accessibility
         public void FocusMachineList() => FocusPane(Pane.Machines);
 
         public IMachine SelectedMachine => (machineList.SelectedItem as MachineItem)?.Machine;
+
+        /// <summary>Cut, copy or paste (Ctrl+X/C/V, which the main window handles) on the selected machines.</summary>
+        public void ClipboardCommand(BuzzCommand cmd)
+        {
+            switch (cmd)
+            {
+                case BuzzCommand.Cut: CutSelected(); break;
+                case BuzzCommand.Copy: CopySelected(); break;
+                case BuzzCommand.Paste: PasteMachines(); break;
+            }
+        }
+
+        /// <summary>All selected machines, in list order.</summary>
+        IReadOnlyList<IMachine> SelectedMachines =>
+            machines.Where(i => machineList.SelectedItems.Contains(i)).Select(i => i.Machine).ToList();
 
         IMachineConnection SelectedConnection => (connectionList.SelectedItem as ConnectionItem)?.Connection;
 
@@ -742,17 +768,128 @@ namespace ReBuzz.Accessibility
 
         void DeleteSelectedMachine()
         {
-            var m = SelectedMachine;
-            if (m == null)
+            var selected = SelectedMachines;
+            if (selected.Count == 0)
                 return;
 
-            if (IsMaster(m))
+            var deletable = selected.Where(m => !IsMaster(m)).ToList();
+            if (deletable.Count == 0)
             {
                 ScreenReader.Announce("The master machine cannot be deleted");
                 return;
             }
 
-            graph.DeleteMachines(new[] { m });
+            graph.DeleteMachines(deletable);
+        }
+
+        // ------------------------------------------------------------------ clipboard and clone
+        // Same format as the graphical machine view (a template as text), so machines copied in one view
+        // paste in the other, and between songs.
+
+        static string Names(IReadOnlyList<IMachine> ms) =>
+            ms.Count <= 3 ? string.Join(", ", ms.Select(m => m.Name)) : Describe.Count(ms.Count, "machine");
+
+        BuzzGUI.Common.Templates.Template MakeTemplate(IReadOnlyList<IMachine> ms, bool withPatterns) =>
+            new(ms, Enumerable.Empty<IMachineGroup>(),
+                withPatterns ? BuzzGUI.Common.Templates.TemplatePatternMode.PatternsAndSequences : BuzzGUI.Common.Templates.TemplatePatternMode.NoPatterns,
+                BuzzGUI.Common.Templates.TemplateWavetableMode.NoWavetable, BuzzGUI.Common.Templates.TemplateMIDIBindingsMode.NoBindings);
+
+        /// <summary>Puts the machines on the clipboard; false (and spoken) when that failed.</summary>
+        bool CopyToClipboard(IReadOnlyList<IMachine> ms)
+        {
+            try
+            {
+                using var stream = new System.IO.MemoryStream();
+                MakeTemplate(ms, true).Save(stream);
+                stream.Position = 0;
+                BuzzGUI.Common.ClipboardEx.SetText(new System.IO.StreamReader(stream).ReadToEnd());
+                return true;
+            }
+            catch (Exception e)
+            {
+                ScreenReader.Announce("Copy failed: " + e.Message);
+                return false;
+            }
+        }
+
+        List<IMachine> CopyableSelection()
+        {
+            var ms = SelectedMachines.Where(m => !IsMaster(m)).ToList();
+            if (ms.Count == 0)
+                ScreenReader.Announce(SelectedMachines.Count > 0 ? "The master machine cannot be copied" : "No machine selected");
+            return ms;
+        }
+
+        void CopySelected()
+        {
+            var ms = CopyableSelection();
+            if (ms.Count > 0 && CopyToClipboard(ms))
+                ScreenReader.Announce("Copied " + Names(ms));
+        }
+
+        void CutSelected()
+        {
+            var ms = CopyableSelection();
+            if (ms.Count == 0 || !CopyToClipboard(ms))
+                return;
+            // "Removed ..." follows from the song announcer.
+            ScreenReader.Announce("Cut " + Names(ms));
+            graph.DeleteMachines(ms);
+        }
+
+        static bool ClipboardHasMachines() =>
+            BuzzGUI.Common.Templates.Template.IsValidTemplateString(BuzzGUI.Common.ClipboardEx.GetText());
+
+        void PasteMachines()
+        {
+            var text = BuzzGUI.Common.ClipboardEx.GetText();
+            if (!BuzzGUI.Common.Templates.Template.IsValidTemplateString(text))
+            {
+                ScreenReader.Announce("The clipboard has no machines");
+                return;
+            }
+            try
+            {
+                var t = BuzzGUI.Common.Templates.Template.LoadFromString(text);
+                SelectNew(t.Paste(graph, (IMachineGroupGraph)graph, new Point(double.NaN, double.NaN)).Item1);
+            }
+            catch (Exception e)
+            {
+                ScreenReader.Announce("Paste failed: " + Reason(e));
+            }
+        }
+
+        void CloneSelected(bool withPatterns)
+        {
+            var ms = CopyableSelection();
+            if (ms.Count == 0)
+                return;
+            try
+            {
+                SelectNew(MakeTemplate(ms, withPatterns).Paste(graph, (IMachineGroupGraph)graph, new Point(double.NaN, double.NaN)).Item1);
+            }
+            catch (Exception e)
+            {
+                ScreenReader.Announce("Clone failed: " + Reason(e));
+            }
+        }
+
+        /// <summary>Template.Paste says "Machine missing: X" when X is not installed.</summary>
+        static string Reason(Exception e) =>
+            e.Message.StartsWith("Machine missing: ") ? e.Message.Substring(17) + " is not installed" : e.Message;
+
+        /// <summary>Selects the machines just pasted or cloned ("Added ..." is spoken by the song announcer).</summary>
+        void SelectNew(IEnumerable<IMachine> created)
+        {
+            var items = machines.Where(i => created.Contains(i.Machine)).ToList();
+            if (items.Count == 0)
+                return;
+            bool hadFocus = IsKeyboardFocusWithin;
+            machineList.SelectedItems.Clear();
+            foreach (var i in items)
+                machineList.SelectedItems.Add(i);
+            if (hadFocus)
+                FocusSelectedItem(machineList);
         }
 
         void RenameSelectedMachine()

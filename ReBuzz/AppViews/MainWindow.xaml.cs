@@ -454,8 +454,8 @@ namespace ReBuzz
                         {
                             if (accessibleMachineViewEnabled && (cmd == BuzzCommand.Copy || cmd == BuzzCommand.Cut || cmd == BuzzCommand.Paste))
                             {
-                                // The graphical view's selection is invisible here; don't act on it.
-                                ScreenReader.Announce("Copy and paste of machines is not available in the machine list yet");
+                                // The list's own selection, not the graphical view's (which is invisible here).
+                                accessibleMachineView?.ClipboardCommand(cmd);
                             }
                             else if (accessibleMachineViewEnabled && cmd == BuzzCommand.Undo)
                             {
