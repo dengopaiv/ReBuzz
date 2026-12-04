@@ -96,7 +96,7 @@ namespace WDE.ModernPatternEditor
             {
                 timer.Stop();
                 if (pendingAnnouncement == null) return;
-                speech.Tell(pattern?.Pattern == null ? pendingAnnouncement + "No pattern." : pendingAnnouncement.TrimEnd(' ', '.'));
+                speech.Tell(pattern?.Pattern == null ? pendingAnnouncement + "No pattern. Ctrl+Enter makes a new one." : pendingAnnouncement.TrimEnd(' ', '.'));
                 pendingAnnouncement = null;
             };
             timer.Start();
@@ -209,7 +209,10 @@ namespace WDE.ModernPatternEditor
                 UpdateCursor();
             }
 
-            this.IsEnabled = pattern != null;
+            // Stays enabled without a pattern (it was disabled): the keyboard would drop out to the main window, and
+            // Ctrl+Enter, which makes a new pattern, works from here. The keys and commands check for a pattern.
+            if (pattern == null)
+                System.Windows.Automation.AutomationProperties.SetName(this, "Pattern editor, no pattern");
             cursorElement.Visibility = pattern != null ? Visibility.Visible : Visibility.Collapsed;
             mainGrid.Visibility = pattern != null ? Visibility.Visible : Visibility.Collapsed;
 
@@ -331,7 +334,8 @@ namespace WDE.ModernPatternEditor
                         if (pc != null && pc.PatternColumn.Parameter != null && pc.PatternColumn.Parameter.Flags.HasFlag(ParameterFlags.State))
                         {
                             var param = pc.PatternColumn.Parameter;
-                            var knob = new Knob() { Style = knobstyle, Minimum = param.MinValue, Maximum = param.MaxValue };
+                            // For the mouse only: the grid takes the keys, so as Tab stops these were silent. The Parameters pane has the values.
+                            var knob = new Knob() { Style = knobstyle, Minimum = param.MinValue, Maximum = param.MaxValue, Focusable = false, IsTabStop = false };
 
                             var tttb = new TextBlock() { Margin = new Thickness(4, 0, 4, 0), Foreground=Brushes.Black };
                             var ttb = new Border() { Child = tttb, Background = Brushes.LightYellow, BorderBrush = Brushes.Black, BorderThickness = new Thickness(1.0), Height = 18 };
@@ -407,6 +411,11 @@ namespace WDE.ModernPatternEditor
         public ICommand RedoCommand { get; private set; }
         public ICommand SelectAllCommand { get; private set; }
         public ICommand UnselectCommand { get; private set; }
+        public ICommand InsertRowCommand { get; private set; }
+        public ICommand DeleteRowCommand { get; private set; }
+        public ICommand NewPatternCommand { get; private set; }
+        public ICommand CopyPatternCommand { get; private set; }
+        public ICommand DeletePatternCommand { get; private set; }
         public ICommand RandomizeCommand { get; private set; }
 
         public ICommand DecreaseCommand { get; private set; }
@@ -435,9 +444,12 @@ namespace WDE.ModernPatternEditor
             speech = new PatternCursorSpeech(this);
             System.Windows.Automation.AutomationProperties.SetName(this, "Pattern editor");
             System.Windows.Automation.AutomationProperties.SetHelpText(this,
-                "Arrow keys move the cursor. Tab and Shift+Tab move between tracks. Shift+F1 speaks the song status.");
+                "Arrow keys move the cursor. Tab and Shift+Tab move between tracks, and past the last or first track to the controls. " +
+                "The Applications key opens the menu. Shift+F1 speaks the song status.");
             this.IsKeyboardFocusWithinChanged += (sender, e) =>
             {
+                if ((bool)e.NewValue && pattern == null && pendingAnnouncement == null)
+                    speech.Tell("No pattern. Ctrl+Enter makes a new one.");
                 if ((bool)e.NewValue && pattern != null)
                 {
                     speech.Reset();
@@ -472,7 +484,7 @@ namespace WDE.ModernPatternEditor
 
             patternSV.PreviewMouseWheel += (sender, e) =>
             {
-                if (pattern?.ColumnSets.Count == 0)
+                if (pattern == null || pattern.ColumnSets.Count == 0)
                     return;
 
                 if (PatternEditor.Settings.CursorScrollMode != CursorScrollMode.Standard)
@@ -516,8 +528,8 @@ namespace WDE.ModernPatternEditor
                         case Key.Right: e.Handled = true; break;
                     }
                 }
-                if (pattern?.ColumnSets.Count == 0)
-                return;
+                if (pattern == null || pattern.ColumnSets.Count == 0)
+                    return;
 
                 if (Keyboard.Modifiers == ModifierKeys.None)
                 {
@@ -531,7 +543,7 @@ namespace WDE.ModernPatternEditor
                         case Key.PageUp: MoveCursorDelta(0, -16); e.Handled = true; break;
                         case Key.Home: Home(); e.Handled = true; break;
                         case Key.End: End(); e.Handled = true; break;
-                        case Key.Tab: Tab(); e.Handled = true; break;
+                        case Key.Tab: e.Handled = Tab(); break;     // past the last track, Tab goes on to the next control
                         case Key.Delete: InsertOrDelete(true, true); e.Handled = true; break;
                         case Key.Insert: InsertOrDelete(true, false); e.Handled = true; break;
                     }
@@ -649,7 +661,7 @@ namespace WDE.ModernPatternEditor
                         case Key.PageUp: MoveCursorDelta(0, -16, true); e.Handled = true; break;
                         case Key.Home: Home(true); e.Handled = true; break;
                         case Key.End: End(true); e.Handled = true; break;
-                        case Key.Tab: ShiftTab(); e.Handled = true; break;
+                        case Key.Tab: e.Handled = ShiftTab(); break;
                         case Key.Add: ShiftValues(1); e.Handled = true; break;
                         case Key.Subtract: ShiftValues(-1); e.Handled = true; break;
                     }
@@ -754,6 +766,8 @@ namespace WDE.ModernPatternEditor
                 {
                     char ch = e.Text[0];
 
+                    if (pattern == null || pattern.ColumnSets.Count == 0)
+                        return;
                     var col = pattern.GetColumn(pattern.CursorPosition);
                     if (col is ParameterColumn && col.Type == ColumnRenderer.ColumnType.Ascii)
                     {
@@ -783,50 +797,50 @@ namespace WDE.ModernPatternEditor
 
             DecreaseCommand = new SimpleCommand
             {
-                CanExecuteDelegate = x => pattern.ColumnSets.Count > 0,
+                CanExecuteDelegate = x => pattern != null && pattern.ColumnSets.Count > 0,
                 ExecuteDelegate = x => { ShiftValues(-1); }
             };
 
             IncreaseCommand = new SimpleCommand
             {
-                CanExecuteDelegate = x => pattern.ColumnSets.Count > 0,
+                CanExecuteDelegate = x => pattern != null && pattern.ColumnSets.Count > 0,
                 ExecuteDelegate = x => { ShiftValues(1); }
             };
 
             WriteStateCommand = new SimpleCommand
             {
-                CanExecuteDelegate = x => pattern.ColumnSets.Count > 0,
+                CanExecuteDelegate = x => pattern != null && pattern.ColumnSets.Count > 0,
                 ExecuteDelegate = x => { WriteState(); }
             };
 
             InterpolateLinearCommand = new SimpleCommand
             {
-                CanExecuteDelegate = x => pattern.ColumnSets.Count > 0,
+                CanExecuteDelegate = x => pattern != null && pattern.ColumnSets.Count > 0,
                 ExecuteDelegate = x => { InterpolateSelection(InterpolationMethod.Linear); }
             };
 
             InterpolateExpCommand = new SimpleCommand
             {
-                CanExecuteDelegate = x => pattern.ColumnSets.Count > 0,
+                CanExecuteDelegate = x => pattern != null && pattern.ColumnSets.Count > 0,
                 ExecuteDelegate = x => { InterpolateSelection(InterpolationMethod.ExpIntp); }
             };
 
             RotateCommandDown = new SimpleCommand
             {
-                CanExecuteDelegate = x => pattern.ColumnSets.Count > 0,
+                CanExecuteDelegate = x => pattern != null && pattern.ColumnSets.Count > 0,
                 ExecuteDelegate = x => { RollSelection(true); }
             };
 
 
             RotateCommandUp = new SimpleCommand
             {
-                CanExecuteDelegate = x => pattern.ColumnSets.Count > 0,
-                ExecuteDelegate = x => { RollSelection(true); }
+                CanExecuteDelegate = x => pattern != null && pattern.ColumnSets.Count > 0,
+                ExecuteDelegate = x => { RollSelection(false); }
             };
 
             RandomizeCommand = new SimpleCommand
             {
-                CanExecuteDelegate = x => pattern.ColumnSets.Count > 0,
+                CanExecuteDelegate = x => pattern != null && pattern.ColumnSets.Count > 0,
                 ExecuteDelegate = x => { RamdomizeSelection(); }
             };
 
@@ -851,7 +865,7 @@ namespace WDE.ModernPatternEditor
 
             PropertiesCommand = new SimpleCommand
             {
-                CanExecuteDelegate = x => true,
+                CanExecuteDelegate = x => pattern != null,
                 ExecuteDelegate = x =>
                 {
                     Editor.ShowPatternProperties();
@@ -887,7 +901,7 @@ namespace WDE.ModernPatternEditor
 
             PasteCommand = new SimpleCommand
             {
-                CanExecuteDelegate = x => false,
+                CanExecuteDelegate = x => pattern != null && pattern.ColumnSets.Count > 0,
                 ExecuteDelegate = x =>
                 {
                     Selection selection = pattern.Selection;
@@ -920,7 +934,7 @@ namespace WDE.ModernPatternEditor
                 CanExecuteDelegate = x => true,
                 ExecuteDelegate = x =>
                 {
-                    if (pattern?.ColumnSets.Count == 0)
+                    if (pattern == null || pattern.ColumnSets.Count == 0)
                         return;
 
                     if (!pattern.Selection.Equals(Selection.ColumnSet(pattern.CursorPosition)))
@@ -940,6 +954,38 @@ namespace WDE.ModernPatternEditor
             {
                 CanExecuteDelegate = x => pattern != null && pattern.Selection.Active,
                 ExecuteDelegate = x => { pattern.Selection = Selection.Empty(pattern); speech.Tell("Selection cleared"); }
+            };
+
+            // For the menu; the keys are in PreviewKeyDown (rows) and PatternEditor (patterns).
+            InsertRowCommand = new SimpleCommand
+            {
+                CanExecuteDelegate = x => pattern != null && pattern.ColumnSets.Count > 0,
+                ExecuteDelegate = x => { InsertOrDelete(true, false); }
+            };
+
+            DeleteRowCommand = new SimpleCommand
+            {
+                CanExecuteDelegate = x => pattern != null && pattern.ColumnSets.Count > 0,
+                ExecuteDelegate = x => { InsertOrDelete(true, true); }
+            };
+
+            // Editor is set after this control is made, so the menu can't bind to its commands directly.
+            NewPatternCommand = new SimpleCommand
+            {
+                CanExecuteDelegate = x => Editor?.CreatePatternCommand?.CanExecute(null) == true,
+                ExecuteDelegate = x => Editor.CreatePatternCommand.Execute(null)
+            };
+
+            CopyPatternCommand = new SimpleCommand
+            {
+                CanExecuteDelegate = x => Editor?.ClonePatternCommand?.CanExecute(null) == true,
+                ExecuteDelegate = x => Editor.ClonePatternCommand.Execute(null)
+            };
+
+            DeletePatternCommand = new SimpleCommand
+            {
+                CanExecuteDelegate = x => Editor?.DeletePatternCommand?.CanExecute(null) == true,
+                ExecuteDelegate = x => Editor.DeletePatternCommand.Execute(null)
             };
 
             this.InputBindings.Add(new InputBinding(CutCommand, new KeyGesture(Key.X, ModifierKeys.Control)));
@@ -1586,18 +1632,24 @@ namespace WDE.ModernPatternEditor
             MoveCursor(pattern.CursorPosition.End(), select);
         }
 
-        void Tab()
+        /// <summary>To the next track; false on the last one, so that Tab leaves the grid instead of getting stuck there.</summary>
+        bool Tab()
         {
             Digit p = pattern.CursorPosition;
-            p = p.Tab(false);
-            MoveCursor(p);
+            if (p.IsLastColumnSet)
+                return false;
+            MoveCursor(p.Tab(false));
+            return true;
         }
 
-        void ShiftTab()
+        /// <summary>To the start of this track, then the previous one; false at the start of the first.</summary>
+        bool ShiftTab()
         {
             Digit p = pattern.CursorPosition;
-            p = p.Tab(true);
-            MoveCursor(p);
+            if (p.IsFirstColumnSet && p.IsFirstColumn && p.IsFirstIndex)
+                return false;
+            MoveCursor(p.Tab(true));
+            return true;
         }
 
         void UpdateSelection()

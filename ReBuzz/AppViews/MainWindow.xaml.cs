@@ -1398,7 +1398,7 @@ namespace ReBuzz
 
         void InitAccessibility()
         {
-            var settings = Global.GeneralSettings;
+            var settings = Global.AccessibilitySettings;
             ScreenReader.AnnouncementsEnabled = settings.ScreenReaderAnnouncements;
             settings.PropertyChanged += (s, e) =>
             {

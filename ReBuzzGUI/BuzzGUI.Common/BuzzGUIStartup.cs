@@ -19,6 +19,7 @@ namespace BuzzGUI.Common
 
             SettingsWindow.AddSettings("Engine", Global.EngineSettings);
             SettingsWindow.AddSettings("General", Global.GeneralSettings);
+            SettingsWindow.AddSettings("Accessibility", Global.AccessibilitySettings);
             SettingsWindow.AddSettings("MIDI", Global.MIDISettings);
 
             AppDomain.CurrentDomain.AssemblyResolve += (sender, e) =>

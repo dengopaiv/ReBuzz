@@ -37,6 +37,8 @@ namespace WDE.ModernPatternEditor
                     RowNumberColumnSet.BeatCount = BeatCount;
                     PatternData pd = new PatternData();
                     CreateColumnSets();
+                    if (BuzzGUI.Common.Global.AccessibilitySettings.StartPatternOnNoteColumn)
+                        StartOnNoteColumn();
                 }
 
                 PropertyChanged.Raise(this, "Pattern");
@@ -235,6 +237,23 @@ namespace WDE.ModernPatternEditor
             var d = new Digit(this, columnSets.FindIndex(cs => cs.Columns.Contains(c)), 0, 0, 0, 0);
             d = d.SetColumn(columnSets[d.ColumnSet].Columns.IndexOf(c));
             return d;
+        }
+
+        /// <summary>
+        /// A newly opened pattern: cursor on the first Note column instead of the first global parameter,
+        /// where note keys would type digits (Infector's OSC1 Wave). Machines without notes keep the first column.
+        /// </summary>
+        void StartOnNoteColumn()
+        {
+            if (columnSets == null || cursorPosition.ColumnSet != 0 || cursorPosition.Column != 0)
+                return;
+            for (int s = 0; s < columnSets.Count; s++)
+                for (int c = 0; c < columnSets[s].Columns.Count; c++)
+                    if (columnSets[s].Columns[c] is ParameterColumn pc && pc.Type == ColumnRenderer.ColumnType.Note)
+                    {
+                        CursorPosition = new Digit(this, s, c, cursorPosition.Beat, cursorPosition.RowInBeat, 0);
+                        return;
+                    }
         }
 
         public Digit GetColumnSetDigit(ColumnRenderer.IColumnSet cs)

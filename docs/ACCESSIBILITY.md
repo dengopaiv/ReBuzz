@@ -83,7 +83,9 @@ Machine list view (three panes: machines, connections, parameters):
 
 Connections: Enter goes to volume and pan, Ctrl+G goes to the machine at the other end, Delete disconnects.
 
-Pattern editor: the editor's normal keys, plus **Shift+Enter** inserts a row and **Shift+Backspace**
+Pattern editor: columns come in groups. **Global settings** (spoken "global settings") are the machine's shared
+sound settings; each **track** ("track 0", "track 1"...) is one voice with its own Note column, numbered as on screen.
+Tab goes to the next track. A pattern opens on the first Note column. The editor's normal keys, plus **Shift+Enter** inserts a row and **Shift+Backspace**
 deletes one (screen reader safe alternatives to Insert and Delete). Moving down a column says
 "row 5, C 4"; moving to another column also says the column and track; Right/Left inside a field
 says the digit. F1 shows the editor's key help on screen.
@@ -91,6 +93,8 @@ says the digit. F1 shows the editor's key help on screen.
 | Key | Action |
 |---|---|
 | Shift+arrows, Shift+Page Up / Page Down, Shift+Home / End | Select; says the cursor, then the selection ("Selected rows 0 to 7, 2 columns, Cutoff, Track 0 to Volume, Track 0") |
+| Tab / Shift+Tab | Next / previous track; past the last track to the Machine, Pattern and Editor boxes and the toolbar, then the grid again. Escape goes back to the grid |
+| **Applications key**, Shift+F10 | Menu: edit, interpolate, rotate, undo, copy and paste, insert and delete row, select, new, copy and delete pattern, pattern properties, settings |
 | Ctrl+A | Select the track; again, everything |
 | Ctrl+U | Clear the selection |
 | Ctrl+X / Ctrl+C / Ctrl+V | Cut / copy / paste; says what was cut or copied, or where it was pasted |
@@ -98,6 +102,13 @@ says the digit. F1 shows the editor's key help on screen.
 | Ctrl+Enter / Ctrl+Shift+Enter | New pattern / copy of this pattern, then its name, machine and length are spoken |
 | Ctrl+Delete | Delete this pattern; the next one is opened and spoken |
 | Ctrl+Backspace | Pattern properties: name, length in beats, rows per beat, and a tree of the columns shown (Space checks or unchecks) |
+| Space | Play this pattern alone, looping, whether or not it is in the sequence ("Playing pattern 03, Infector"); again to stop ("Stop"). If the song is playing, Space stops it first |
+| Shift+Space | Play this pattern alone from the cursor row; again to stop |
+| Alt+N | Turn hearing each note as you type it on or off: "Note preview on" / "Note preview off" (on at start) |
+
+The machine is heard only if it is connected to Master (machine view, Ctrl+T). F5 plays the song, and a pattern
+plays there only where it is placed in the sequence (F4). A new machine gets pattern "00" at bar 1, but
+patterns made with Ctrl+Enter are not placed.
 
 ## Sequence editor
 
@@ -334,7 +345,7 @@ and no symbol keys are used, so every key is the same on every keyboard layout.
 The menu also has insert silence, phase invert, DC removal, resample, pitch, tempo, rate, noise
 suppression and BPM detection (these open the existing dialogs).
 
-Choices (Wave menu, Waveform editor, Editor settings; also in Preferences):
+Choices (Wave menu, Waveform editor, Editor settings; also on the Accessibility page, View, Accessibility...):
 
 | Setting | Choices |
 |---|---|
@@ -414,16 +425,26 @@ The mixer's menu bar (**File**: load and save MIDI mappings; **Other**: clear al
 takeover, mouse wheel, MIDI feedback, number of mixer controls) is hidden until Alt is pressed: Alt, then F
 or O. It has not been checked with a screen reader yet.
 
-## Settings (Preferences, General)
+## Settings (View, Accessibility)
 
-View menu (Alt, then V), Preferences..., the General page.
+View menu (Alt, then V), **Accessibility...** opens the settings window at its Accessibility page. Each
+setting is a list box named after it, with spaces ("Speak Solo Pattern Name"); its description says what it
+does. Opening the window focuses the page's tab; Tab goes through the settings, Ctrl+Tab to the next page. The other pages (General, Engine,
+MIDI, the editors) are under View, Settings... Changes are saved when the window closes.
 
 | Setting | Default | Meaning |
 |---|---|---|
-| AccessibleMachineView | Automatic | Automatic = machine list when Windows reports a running screen reader. Always / Never to force. |
 | ScreenReaderAnnouncements | true | Spoken status messages on/off. |
-| AllowNetworkAccess | **false** | ReBuzz makes no network connections unless enabled (update check, machine database download, online machine search). |
+| AccessibleMachineView | Automatic | Automatic = machine list when Windows reports a running screen reader. Always / Never to force. |
+| SpeakNotePreviewToggle | true | Alt+N in the pattern editor says "Note preview on" / "Note preview off". |
+| SpeakSoloPatternName | true | Space and Shift+Space in the pattern editor say "Playing pattern 03, Infector"; off, they say "Play". |
+| StartPatternOnNoteColumn | true | A pattern opens with the cursor on the first Note column (track 0) of a machine that plays notes. Off: on the first column, which for most synths is a global setting where note keys type digits. |
+| PlainPatternColumnNames | true | The machine's own columns are spoken "OSC1 Wave, global settings" and "Note, track 0". Off: as on screen, "OSC1 Wave, Infector, Global". Another machine's columns keep its name. |
 | WaveEditorPositionUnit, WaveEditorSnippetWhenMoving, WaveEditorHitSensitivity, WaveEditorChopNames, WaveEditorAfterChop | Seconds, Off, Medium, SourceAndNumber, SelectToNextHit | Waveform editor choices, see above. |
+
+These were on the General page before; values changed there are taken over once. **AllowNetworkAccess**
+(default **false**: ReBuzz makes no network connections, no update check, machine database download or online
+machine search) stays on the General page (View, Settings...).
 
 ## Logs and crashes
 

@@ -239,6 +239,7 @@ namespace BuzzGUI.ToolBar
         public SimpleCommand SetThemeCommand { get; private set; }
         public SimpleCommand SetWPFThemeCommand { get; private set; }
         public SimpleCommand SettingsCommand { get; private set; }
+        public SimpleCommand AccessibilitySettingsCommand { get; private set; }
         public SimpleCommand PreferencesCommand { get; private set; }
         public SimpleCommand HelpCommand { get; private set; }
         public SimpleCommand CPUMonitorCommand { get; private set; }
@@ -465,6 +466,13 @@ namespace BuzzGUI.ToolBar
                 ExecuteDelegate = x => { Buzz.IsSettingsWindowVisible = true; }
             };
 
+            // The settings window, opened at the Accessibility page (screen reader and keyboard options)
+            AccessibilitySettingsCommand = new SimpleCommand
+            {
+                CanExecuteDelegate = x => { return true; },
+                ExecuteDelegate = x => { Buzz.IsSettingsWindowVisible = true; BuzzGUI.Common.SettingsWindow.SelectTab("Accessibility"); }
+            };
+
             PreferencesCommand = new SimpleCommand
             {
                 CanExecuteDelegate = x => { return true; },
@@ -659,6 +667,7 @@ namespace BuzzGUI.ToolBar
                         new MenuItemVM() { Text = "_Status Bar", IsCheckable = true, IsEnabled = false },
                         new MenuItemVM() { IsSeparator = true },
                         new MenuItemVM() { Text = "S_ettings...", Command = SettingsCommand },
+                        new MenuItemVM() { Text = "_Accessibility...", Command = AccessibilitySettingsCommand },
                         new MenuItemVM() { Text = "_Preferences...", Command = PreferencesCommand },
                         new MenuItemVM() { IsSeparator = true },
                         new MenuItemVM() { Text = "_Windows MIDI Tools...", Command = MidiToolsCommand },

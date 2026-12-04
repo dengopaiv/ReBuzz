@@ -19,6 +19,7 @@ namespace BuzzGUI.Common
         public static Settings.EngineSettings EngineSettings = new Settings.EngineSettings();
         public static Settings.GeneralSettings GeneralSettings = new Settings.GeneralSettings();
         public static Settings.MIDISettings MIDISettings = new Settings.MIDISettings();
+        public static Settings.AccessibilitySettings AccessibilitySettings = new Settings.AccessibilitySettings();
 
     }
 }

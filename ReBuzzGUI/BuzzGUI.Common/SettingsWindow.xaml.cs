@@ -9,10 +9,12 @@ using System.Security.RightsManagement;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
+using System.Windows.Automation;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 
 namespace BuzzGUI.Common
 {
@@ -93,13 +95,37 @@ namespace BuzzGUI.Common
             openWindow = sw;
             ActivateTab(activetab);
             sw.Show();
+            FocusSelectedTab();
+        }
+
+        /// <summary>Shows a page of the open settings window (View, Accessibility... opens the window, then this).</summary>
+        public static void SelectTab(string header)
+        {
+            if (openWindow != null)
+                ActivateTab(header);
         }
 
         static void ActivateTab(string header)
         {
             var item = openWindow.tc.Items.Cast<TabItem>().FirstOrDefault(i => (string)i.Header == header);
             if (item != null) openWindow.tc.SelectedItem = item;
+            FocusSelectedTab();
         }
+
+        /// <summary>Keyboard focus on the shown page's tab ("Accessibility, tab"); Tab goes on to its settings.</summary>
+        static void FocusSelectedTab()
+        {
+            var w = openWindow;
+            w?.Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+            {
+                if (w.tc.SelectedItem is TabItem t && w.IsVisible)
+                    t.Focus();
+            });
+        }
+
+        /// <summary>"SpeakSoloPatternName" -> "Speak Solo Pattern Name", for screen readers.</summary>
+        static string Spoken(string name) =>
+            System.Text.RegularExpressions.Regex.Replace(name ?? "", "(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", " ").Replace('_', ' ');
 
         public static void AddSettings(string header, BuzzGUI.Common.Settings.Settings settings)
         {
@@ -170,6 +196,10 @@ namespace BuzzGUI.Common
                 grid.Children.Add(tb);
 
                 var cb = new ComboBox() { Margin = new Thickness(0, 0, 0, 4), ItemTemplate = Resources["ComboBoxItemTemplate"] as DataTemplate };
+                // The name on screen is only a TextBlock beside the box: give the box itself the name and the description.
+                AutomationProperties.SetName(cb, Spoken(p.Name));
+                AutomationProperties.SetHelpText(cb, p.Description ?? "");
+                AutomationProperties.SetLabeledBy(cb, tb);
                 Grid.SetRow(cb, row);
                 Grid.SetColumn(cb, 1);
                 grid.Children.Add(cb);

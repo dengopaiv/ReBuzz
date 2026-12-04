@@ -114,7 +114,7 @@ namespace BuzzGUI.WaveformControl
         int Cursor => element.PlayCursor.OffsetSamples;
         WaveformSelection Sel => element.Selection;
         bool HasSelection => Wave != null && Sel.IsActive();
-        static GeneralSettings Settings => Global.GeneralSettings;
+        static AccessibilitySettings Settings => Global.AccessibilitySettings;
 
         IWave SourceWave
         {
@@ -848,28 +848,28 @@ namespace BuzzGUI.WaveformControl
                 ViewCommand.Separator,
                 ViewCommand.Submenu("Editor se_ttings",
                     ViewCommand.Submenu("Speak positions _in",
-                        Choice("_Seconds", nameof(GeneralSettings.WaveEditorPositionUnit), WaveEditorUnit.Seconds, () => Settings.WaveEditorPositionUnit, "Positions in seconds"),
-                        Choice("_Milliseconds", nameof(GeneralSettings.WaveEditorPositionUnit), WaveEditorUnit.Milliseconds, () => Settings.WaveEditorPositionUnit, "Positions in milliseconds"),
-                        Choice("S_amples", nameof(GeneralSettings.WaveEditorPositionUnit), WaveEditorUnit.Samples, () => Settings.WaveEditorPositionUnit, "Positions in samples"),
-                        Choice("_Beats and ticks", nameof(GeneralSettings.WaveEditorPositionUnit), WaveEditorUnit.BeatsAndTicks, () => Settings.WaveEditorPositionUnit, "Positions in beats and ticks"),
-                        Choice("_Hex offset", nameof(GeneralSettings.WaveEditorPositionUnit), WaveEditorUnit.HexOffset, () => Settings.WaveEditorPositionUnit, "Positions as hex offset")),
+                        Choice("_Seconds", nameof(AccessibilitySettings.WaveEditorPositionUnit), WaveEditorUnit.Seconds, () => Settings.WaveEditorPositionUnit, "Positions in seconds"),
+                        Choice("_Milliseconds", nameof(AccessibilitySettings.WaveEditorPositionUnit), WaveEditorUnit.Milliseconds, () => Settings.WaveEditorPositionUnit, "Positions in milliseconds"),
+                        Choice("S_amples", nameof(AccessibilitySettings.WaveEditorPositionUnit), WaveEditorUnit.Samples, () => Settings.WaveEditorPositionUnit, "Positions in samples"),
+                        Choice("_Beats and ticks", nameof(AccessibilitySettings.WaveEditorPositionUnit), WaveEditorUnit.BeatsAndTicks, () => Settings.WaveEditorPositionUnit, "Positions in beats and ticks"),
+                        Choice("_Hex offset", nameof(AccessibilitySettings.WaveEditorPositionUnit), WaveEditorUnit.HexOffset, () => Settings.WaveEditorPositionUnit, "Positions as hex offset")),
                     ViewCommand.Submenu("Sni_ppet when moving",
-                        Choice("_Off", nameof(GeneralSettings.WaveEditorSnippetWhenMoving), WaveEditorSnippet.Off, () => Settings.WaveEditorSnippetWhenMoving, "Snippets off"),
-                        Choice("_Short, 50 ms", nameof(GeneralSettings.WaveEditorSnippetWhenMoving), WaveEditorSnippet.Short, () => Settings.WaveEditorSnippetWhenMoving, "Short snippets"),
-                        Choice("_Medium, 100 ms", nameof(GeneralSettings.WaveEditorSnippetWhenMoving), WaveEditorSnippet.Medium, () => Settings.WaveEditorSnippetWhenMoving, "Medium snippets"),
-                        Choice("_Long, 250 ms", nameof(GeneralSettings.WaveEditorSnippetWhenMoving), WaveEditorSnippet.Long, () => Settings.WaveEditorSnippetWhenMoving, "Long snippets")),
+                        Choice("_Off", nameof(AccessibilitySettings.WaveEditorSnippetWhenMoving), WaveEditorSnippet.Off, () => Settings.WaveEditorSnippetWhenMoving, "Snippets off"),
+                        Choice("_Short, 50 ms", nameof(AccessibilitySettings.WaveEditorSnippetWhenMoving), WaveEditorSnippet.Short, () => Settings.WaveEditorSnippetWhenMoving, "Short snippets"),
+                        Choice("_Medium, 100 ms", nameof(AccessibilitySettings.WaveEditorSnippetWhenMoving), WaveEditorSnippet.Medium, () => Settings.WaveEditorSnippetWhenMoving, "Medium snippets"),
+                        Choice("_Long, 250 ms", nameof(AccessibilitySettings.WaveEditorSnippetWhenMoving), WaveEditorSnippet.Long, () => Settings.WaveEditorSnippetWhenMoving, "Long snippets")),
                     ViewCommand.Submenu("_Hit sensitivity",
-                        Choice("_Low, main hits only", nameof(GeneralSettings.WaveEditorHitSensitivity), WaveEditorHitSensitivity.Low, () => Settings.WaveEditorHitSensitivity, "Hit sensitivity low"),
-                        Choice("_Medium", nameof(GeneralSettings.WaveEditorHitSensitivity), WaveEditorHitSensitivity.Medium, () => Settings.WaveEditorHitSensitivity, "Hit sensitivity medium"),
-                        Choice("_High, also ghost notes and hi-hats", nameof(GeneralSettings.WaveEditorHitSensitivity), WaveEditorHitSensitivity.High, () => Settings.WaveEditorHitSensitivity, "Hit sensitivity high")),
+                        Choice("_Low, main hits only", nameof(AccessibilitySettings.WaveEditorHitSensitivity), WaveEditorHitSensitivity.Low, () => Settings.WaveEditorHitSensitivity, "Hit sensitivity low"),
+                        Choice("_Medium", nameof(AccessibilitySettings.WaveEditorHitSensitivity), WaveEditorHitSensitivity.Medium, () => Settings.WaveEditorHitSensitivity, "Hit sensitivity medium"),
+                        Choice("_High, also ghost notes and hi-hats", nameof(AccessibilitySettings.WaveEditorHitSensitivity), WaveEditorHitSensitivity.High, () => Settings.WaveEditorHitSensitivity, "Hit sensitivity high")),
                     ViewCommand.Submenu("_Chop names",
-                        Choice("_Source and number (amen 1)", nameof(GeneralSettings.WaveEditorChopNames), WaveEditorChopNames.SourceAndNumber, () => Settings.WaveEditorChopNames, "Chops named source and number"),
-                        Choice("Source_part (amen_part)", nameof(GeneralSettings.WaveEditorChopNames), WaveEditorChopNames.SourcePart, () => Settings.WaveEditorChopNames, "Chops named source part"),
-                        Choice("_Ask each time", nameof(GeneralSettings.WaveEditorChopNames), WaveEditorChopNames.AskEachTime, () => Settings.WaveEditorChopNames, "Ask for chop names")),
+                        Choice("_Source and number (amen 1)", nameof(AccessibilitySettings.WaveEditorChopNames), WaveEditorChopNames.SourceAndNumber, () => Settings.WaveEditorChopNames, "Chops named source and number"),
+                        Choice("Source_part (amen_part)", nameof(AccessibilitySettings.WaveEditorChopNames), WaveEditorChopNames.SourcePart, () => Settings.WaveEditorChopNames, "Chops named source part"),
+                        Choice("_Ask each time", nameof(AccessibilitySettings.WaveEditorChopNames), WaveEditorChopNames.AskEachTime, () => Settings.WaveEditorChopNames, "Ask for chop names")),
                     ViewCommand.Submenu("_After a chop",
-                        Choice("Select up to the _next hit", nameof(GeneralSettings.WaveEditorAfterChop), WaveEditorAfterChop.SelectToNextHit, () => Settings.WaveEditorAfterChop, "After a chop, select up to the next hit"),
-                        Choice("_Cursor at the end", nameof(GeneralSettings.WaveEditorAfterChop), WaveEditorAfterChop.CursorAtEnd, () => Settings.WaveEditorAfterChop, "After a chop, cursor at the end"),
-                        Choice("_Keep the selection", nameof(GeneralSettings.WaveEditorAfterChop), WaveEditorAfterChop.KeepSelection, () => Settings.WaveEditorAfterChop, "After a chop, keep the selection"))),
+                        Choice("Select up to the _next hit", nameof(AccessibilitySettings.WaveEditorAfterChop), WaveEditorAfterChop.SelectToNextHit, () => Settings.WaveEditorAfterChop, "After a chop, select up to the next hit"),
+                        Choice("_Cursor at the end", nameof(AccessibilitySettings.WaveEditorAfterChop), WaveEditorAfterChop.CursorAtEnd, () => Settings.WaveEditorAfterChop, "After a chop, cursor at the end"),
+                        Choice("_Keep the selection", nameof(AccessibilitySettings.WaveEditorAfterChop), WaveEditorAfterChop.KeepSelection, () => Settings.WaveEditorAfterChop, "After a chop, keep the selection"))),
             };
         }
 

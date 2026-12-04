@@ -192,11 +192,36 @@ namespace WDE.ModernPatternEditor
         {
             var column = pattern.GetColumn(p);
             var columnName = !string.IsNullOrEmpty(column.Label) ? column.Label : column.Description;
-            // Track labels are drawn on two lines ("Machine\nTrack 0"); speak them as one phrase.
-            var setName = Regex.Replace(pattern.GetColumnSet(p).Label ?? string.Empty, @"\s*[\r\n]+\s*", ", ").Trim(' ', ',');
+            var setName = PlainSetName(pattern, p) ??
+                // Track labels are drawn on two lines ("Machine\nTrack 0"); speak them as one phrase.
+                Regex.Replace(pattern.GetColumnSet(p).Label ?? string.Empty, @"\s*[\r\n]+\s*", ", ").Trim(' ', ',');
             if (string.IsNullOrEmpty(setName))
                 return columnName ?? "column";
             return string.IsNullOrEmpty(columnName) ? setName : $"{columnName}, {setName}";
+        }
+
+        /// <summary>
+        /// "global settings" or "track 0" for the pattern's own machine; another machine's columns keep its name in front.
+        /// Null when the setting is off or the column is not a global or track parameter: the screen label is used.
+        /// </summary>
+        static string? PlainSetName(PatternVM pattern, Digit p)
+        {
+            if (!BuzzGUI.Common.Global.AccessibilitySettings.PlainPatternColumnNames)
+                return null;
+            var column = p.ParameterColumn?.PatternColumn;
+            var group = column?.Parameter?.Group;
+            if (column == null || group == null)
+                return null;
+            string? part = group.Type switch
+            {
+                BuzzGUI.Interfaces.ParameterGroupType.Global => "global settings",
+                BuzzGUI.Interfaces.ParameterGroupType.Track => "track " + column.Track,
+                _ => null
+            };
+            if (part == null)
+                return null;
+            var machine = group.Machine;
+            return machine == null || machine == pattern.Pattern?.Machine ? part : machine.Name + ", " + part;
         }
 
         static readonly Regex NoteRegex = new Regex(@"^([A-G])([-#b])(-?\d+)$", RegexOptions.Compiled);

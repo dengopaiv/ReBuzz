@@ -60,28 +60,8 @@
         [BuzzSetting(WorkingModeType.Normal, Description = "Working mode: Normal, Play only (recording disabled).")]
         public WorkingModeType WorkingMode { get; internal set; }
 
-        [BuzzSetting(AccessibleMachineViewMode.Automatic, Description = "Show the screen reader friendly machine list (F3) instead of the graphical machine view. Automatic: only when a screen reader is running. Shift+F3 switches between them.")]
-        public AccessibleMachineViewMode AccessibleMachineView { get; internal set; }
-
         [BuzzSetting(false, Description = "Allow ReBuzz to use the internet: update check at startup, machine database download and online machine search. When off, ReBuzz never opens network connections.")]
         public bool AllowNetworkAccess { get; internal set; }
 
-        [BuzzSetting(true, Description = "Speak status changes (view, play, stop, machines added, pattern cursor...) through the running screen reader.")]
-        public bool ScreenReaderAnnouncements { get; internal set; }
-
-        [BuzzSetting(WaveEditorUnit.Seconds, Description = "Waveform editor: unit for spoken positions. Seconds, Milliseconds, Samples, BeatsAndTicks (at the song tempo) or HexOffset (0000-FFFE across the wave, as sample offset commands use).")]
-        public WaveEditorUnit WaveEditorPositionUnit { get; internal set; }
-
-        [BuzzSetting(WaveEditorSnippet.Off, Description = "Waveform editor: play a short piece of sound after every cursor move. Off, Short (50 ms), Medium (100 ms), Long (250 ms).")]
-        public WaveEditorSnippet WaveEditorSnippetWhenMoving { get; internal set; }
-
-        [BuzzSetting(WaveEditorHitSensitivity.Medium, Description = "Waveform editor: how easily a jump in loudness counts as a hit (Ctrl+Left/Right, Slice at hits). Use High for quiet or soft material.")]
-        public WaveEditorHitSensitivity WaveEditorHitSensitivity { get; internal set; }
-
-        [BuzzSetting(WaveEditorChopNames.SourceAndNumber, Description = "Waveform editor: names of chops saved to new waves. SourceAndNumber (\"amen 1\", \"amen 2\"), SourcePart (\"amen_part\") or AskEachTime.")]
-        public WaveEditorChopNames WaveEditorChopNames { get; internal set; }
-
-        [BuzzSetting(WaveEditorAfterChop.SelectToNextHit, Description = "Waveform editor: what happens after a chop is saved. SelectToNextHit (ready for the next chop), CursorAtEnd or KeepSelection.")]
-        public WaveEditorAfterChop WaveEditorAfterChop { get; internal set; }
     }
 }

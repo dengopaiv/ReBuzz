@@ -87,6 +87,16 @@ namespace ReBuzz.Accessibility
             return string.IsNullOrEmpty(name) ? "untitled song" : Path.GetFileNameWithoutExtension(name);
         }
 
+        /// <summary>"Play", or for a pattern playing alone (Space in the pattern editor) "Playing pattern 03, Infector".</summary>
+        string PlayText()
+        {
+            var solo = buzz.SoloPattern;
+            if (solo == null || !solo.IsPlayingSolo || !BuzzGUI.Common.Global.AccessibilitySettings.SpeakSoloPatternName)
+                return "Play";
+            var machine = solo.Machine?.Name;
+            return "Playing pattern " + solo.Name + (string.IsNullOrEmpty(machine) ? "" : ", " + machine);
+        }
+
         void Buzz_PropertyChanged(object sender, PropertyChangedEventArgs e)
         {
             switch (e.PropertyName)
@@ -102,7 +112,7 @@ namespace ReBuzz.Accessibility
                     if (buzz.Playing == lastPlaying)
                         break;
                     lastPlaying = buzz.Playing;
-                    ScreenReader.Announce(buzz.Playing ? "Play" : "Stop");
+                    ScreenReader.Announce(buzz.Playing ? PlayText() : "Stop");
                     break;
                 case "Recording":
                     ScreenReader.Announce(buzz.Recording ? "Record on" : "Record off");

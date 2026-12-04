@@ -509,7 +509,23 @@ namespace WDE.ModernPatternEditor
 
             MPEPatternsDB = new MPEPatternDatabase(this);
 
-            this.ContextMenu = new ContextMenu();
+            // The grid's menu, for the whole editor: the Applications key and Shift+F10 open it from the toolbar too.
+            // (An empty menu used to be here, which is what the keyboard opened.)
+            this.ContextMenu = patternControl.ContextMenu;
+
+            // The grid is the editor's Tab stop, not the frame around it; focus given to the frame goes to the grid.
+            KeyboardNavigation.SetIsTabStop(this, false);
+            this.GotKeyboardFocus += (sender, e) =>
+            {
+                if (!ReferenceEquals(e.NewFocus, this) || patternControl.Focus())
+                    return;
+                // Only just shown: the grid can take the focus once it is laid out.
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (IsKeyboardFocused)
+                        patternControl.Focus();
+                }), DispatcherPriority.Input);
+            };
 
             this.Loaded += (sender, e) =>
             {
@@ -631,7 +647,12 @@ namespace WDE.ModernPatternEditor
                             case Key.B: baseOctaveBox.IsDropDownOpen = true; e.Handled = true; break;
                             case Key.R: IsKeyboardMappingVisible = true; rootNoteBox.IsDropDownOpen = true; e.Handled = true; break;
                             case Key.Y: IsKeyboardMappingVisible = true; kbMappingBox.IsDropDownOpen = true; e.Handled = true; break;
-                            case Key.N: PlayNotes ^= true; e.Handled = true; break;
+                            case Key.N:
+                                PlayNotes ^= true;
+                                if (Global.AccessibilitySettings.SpeakNotePreviewToggle)
+                                    BuzzGUI.Common.Accessibility.ScreenReader.Announce(PlayNotes ? "Note preview on" : "Note preview off");
+                                e.Handled = true;
+                                break;
                         }
                     }
                 }

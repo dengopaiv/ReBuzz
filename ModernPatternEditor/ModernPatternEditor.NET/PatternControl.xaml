@@ -6,7 +6,7 @@
 						 xmlns:l="clr-namespace:WDE.ModernPatternEditor"
 						 xmlns:cr="clr-namespace:WDE.ModernPatternEditor.ColumnRenderer"
 						 xmlns:bgc="clr-namespace:BuzzGUI.Common;assembly=BuzzGUI.Common"
-             mc:Ignorable="d" Focusable="True"
+             mc:Ignorable="d" Focusable="True" IsTabStop="True"
              d:DesignHeight="300" d:DesignWidth="300">
 
     <UserControl.Resources>
@@ -61,6 +61,42 @@
         </ResourceDictionary>
     </UserControl.Resources>
 	
+	<UserControl.ContextMenu>
+		<ContextMenu Name="contextMenu">
+			<MenuItem Header="Edit">
+				<MenuItem Header="Decrease" InputGestureText="- (numpad)" Command="{Binding DecreaseCommand}"/>
+				<MenuItem Header="Increase" InputGestureText="+ (numpad)" Command="{Binding IncreaseCommand}"/>
+                        <MenuItem Header="Interpolate (linear)" InputGestureText="Ctrl+I" Command="{Binding InterpolateLinearCommand}" CommandParameter="False"/>
+                        <MenuItem Header="Interpolate (exponential)" InputGestureText="Ctrl+Shift+I" Command="{Binding InterpolateExpCommand}" CommandParameter="True"/>
+				<MenuItem Header="Randomize" InputGestureText="Ctrl+R" Command="{Binding RandomizeCommand}"/>
+				<MenuItem Header="Rotate Forward" InputGestureText="Ctrl+W" Command="{Binding RotateCommandUp}"/>
+                        <MenuItem Header="Rotate Backward" InputGestureText="Ctrl+Shift+W" Command="{Binding RotateCommandDown}"/>
+				<MenuItem Header="Write State" InputGestureText="Ctrl+T" Command="{Binding WriteStateCommand}"/>
+				<Separator/>
+				<MenuItem Header="_Undo" InputGestureText="Ctrl+Z" Command="{Binding UndoCommand}"/>
+				<MenuItem Header="_Redo" InputGestureText="Ctrl+Y" Command="{Binding RedoCommand}"/>
+				<Separator/>
+				<MenuItem Header="Cu_t" InputGestureText="Ctrl+X" Command="{Binding CutCommand}"/>
+				<MenuItem Header="_Copy" InputGestureText="Ctrl+C" Command="{Binding CopyCommand}"/>
+				<MenuItem Header="_Paste" InputGestureText="Ctrl+V" Command="{Binding PasteCommand}"/>
+			</MenuItem>
+			<Separator/>
+			<MenuItem Header="_Insert Row" InputGestureText="Shift+Enter" Command="{Binding InsertRowCommand}"/>
+			<MenuItem Header="Delete _Row" InputGestureText="Shift+Backspace" Command="{Binding DeleteRowCommand}"/>
+			<Separator/>
+			<MenuItem Header="Select All" InputGestureText="Ctrl+A" Command="{Binding SelectAllCommand}"/>
+			<MenuItem Header="Unselect" InputGestureText="Ctrl+U" Command="{Binding UnselectCommand}"/>
+			<Separator/>
+			<MenuItem Header="_New Pattern" InputGestureText="Ctrl+Enter" Command="{Binding NewPatternCommand}"/>
+			<MenuItem Header="_Copy Pattern to New" InputGestureText="Ctrl+Shift+Enter" Command="{Binding CopyPatternCommand}"/>
+			<MenuItem Header="_Delete Pattern" InputGestureText="Ctrl+Delete" Command="{Binding DeletePatternCommand}"/>
+			<MenuItem Header="Pattern _Properties..." InputGestureText="Ctrl+Backspace" Command="{Binding PropertiesCommand}"/>
+			<Separator/>
+			<MenuItem Header="Settings..." Command="{Binding SettingsCommand}"/>
+                    <MenuItem Header="About..." Command="{Binding AboutCommand}"/>
+		</ContextMenu>
+	</UserControl.ContextMenu>
+
 	<Grid Name="mainGrid">
 		<Grid.RowDefinitions>
 			<RowDefinition Height="Auto"/>
@@ -103,35 +139,6 @@
 					<Rectangle Name="playPosRectangle" Fill="#40000000" Height="1" HorizontalAlignment="Stretch" VerticalAlignment="Top" IsHitTestVisible="False" Visibility="Collapsed"/>
 				</Grid>
 			</ScrollViewer>
-
-			<Border.ContextMenu>
-				<ContextMenu Name="contextMenu">
-					<MenuItem Header="Edit">
-						<MenuItem Header="Decrease" InputGestureText="- (numpad)" Command="{Binding DecreaseCommand}"/>
-						<MenuItem Header="Increase" InputGestureText="+ (numpad)" Command="{Binding IncreaseCommand}"/>
-                        <MenuItem Header="Interpolate (linear)" InputGestureText="Ctrl+I" Command="{Binding InterpolateLinearCommand}" CommandParameter="False"/>
-                        <MenuItem Header="Interpolate (exponential)" InputGestureText="Ctrl+Shift+I" Command="{Binding InterpolateExpCommand}" CommandParameter="True"/>
-						<MenuItem Header="Randomize" InputGestureText="Ctrl+R" Command="{Binding RandomizeCommand}"/>
-						<MenuItem Header="Rotate Forward" InputGestureText="Ctrl+W" Command="{Binding RotateCommandUp}"/>
-                        <MenuItem Header="Rotate Backward" InputGestureText="Ctrl+Shift+W" Command="{Binding RotateCommandDown}"/>
-						<MenuItem Header="Write State" InputGestureText="Ctrl+T" Command="{Binding WriteStateCommand}"/>
-						<Separator/>
-						<MenuItem Header="_Undo" InputGestureText="Ctrl+Z" Command="{Binding UndoCommand}"/>
-						<MenuItem Header="_Redo" InputGestureText="Ctrl+Y" Command="{Binding RedoCommand}"/>
-						<Separator/>
-						<MenuItem Header="Cu_t" InputGestureText="Ctrl+X" Command="{Binding CutCommand}"/>
-						<MenuItem Header="_Copy" InputGestureText="Ctrl+C" Command="{Binding CopyCommand}"/>
-						<MenuItem Header="_Paste" InputGestureText="Ctrl+V" Command="{Binding PasteCommand}"/>
-					</MenuItem>
-					<Separator/>
-					<MenuItem Header="Select All" InputGestureText="Ctrl+A" Command="{Binding SelectAllCommand}"/>
-					<MenuItem Header="Unselect" InputGestureText="Ctrl+U" Command="{Binding UnselectCommand}"/>
-					<Separator/>
-                    <MenuItem Header="Pattern Properties..." Command="{Binding PropertiesCommand}"/>
-					<MenuItem Header="Settings..." Command="{Binding SettingsCommand}"/>
-                    <MenuItem Header="About..." Command="{Binding AboutCommand}"/>
-				</ContextMenu>
-			</Border.ContextMenu>
 
 		</Border>
 

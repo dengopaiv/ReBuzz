@@ -1,4 +1,5 @@
 ﻿using BuzzGUI.Common;
+using BuzzGUI.Common.InterfaceExtensions;
 using BuzzGUI.Common.Templates;
 using BuzzGUI.Interfaces;
 using BuzzGUI.SequenceEditor;
@@ -126,6 +127,15 @@ namespace ReBuzz
                     gridEditorView.Children.Remove(sequenceEditor);
                 }
                 sequenceEditor = value;
+                // Tab from the pattern pane must not end up in here (Ctrl+Tab does that); inside, Tab works as usual.
+                KeyboardNavigation.SetTabNavigation(sequenceEditor, KeyboardNavigationMode.None);
+                sequenceEditor.IsKeyboardFocusWithinChanged += (s, e) =>
+                {
+                    if ((bool)e.NewValue)
+                        ((UIElement)s).ClearValue(KeyboardNavigation.TabNavigationProperty);
+                    else
+                        KeyboardNavigation.SetTabNavigation((UIElement)s, KeyboardNavigationMode.None);
+                };
                 Grid.SetRow(sequenceEditor, 0);
                 gridEditorView.Children.Add(sequenceEditor);
             }
@@ -142,6 +152,19 @@ namespace ReBuzz
 
             // Ctrl+Tab / Ctrl+Shift+Tab switch between the sequence pane and the pattern editor
             // (Tab itself moves between tracks in the pattern editor). Both announce themselves.
+            // Tab stays in the pattern pane and wraps: the boxes above the editor, its toolbar, the grid, the boxes again.
+            // The sequence pane has its own Tab order; it is closed to Tab from outside (see SequenceEditor below).
+            KeyboardNavigation.SetTabNavigation(gridEditorView, KeyboardNavigationMode.Cycle);
+            KeyDown += (sender, e) =>
+            {
+                // Escape: from the boxes and the toolbar back to the grid.
+                if (e.Key == Key.Escape && Keyboard.Modifiers == ModifierKeys.None && currentVisibleEditorControl != null &&
+                    sequenceEditor?.IsKeyboardFocusWithin != true && Keyboard.FocusedElement is Control and not UserControl)
+                {
+                    FocusEditor();
+                    e.Handled = true;
+                }
+            };
             PreviewKeyDown += (sender, e) =>
             {
                 if (e.Key == Key.Tab && (Keyboard.Modifiers == ModifierKeys.Control || Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift)))
@@ -151,6 +174,14 @@ namespace ReBuzz
                     else
                         FocusSequenceEditor();
                     e.Handled = true;
+                }
+                else if (e.Key == Key.Return && Keyboard.Modifiers == ModifierKeys.Control && currentVisibleEditorControl == null &&
+                         sequenceEditor?.IsKeyboardFocusWithin != true && selectedMachine?.Machine is IMachine machine && !machine.Patterns.Any())
+                {
+                    // The machine has no pattern, so there is no pattern editor to take its Ctrl+Enter (new pattern).
+                    machine.CreatePattern(machine.GetNewPatternName(), Global.GeneralSettings.PatternLength);
+                    e.Handled = true;
+                    Dispatcher.BeginInvoke(new Action(FocusEditor), System.Windows.Threading.DispatcherPriority.ContextIdle);
                 }
             };
 
@@ -323,7 +354,17 @@ namespace ReBuzz
             {
                 if (currentVisibleEditorControl != null)
                 {
+                    bool hadFocus = currentVisibleEditorControl.IsKeyboardFocusWithin;
                     currentVisibleEditorControl.Visibility = Visibility.Collapsed;
+                    if (hadFocus)
+                    {
+                        // Hiding the editor drops the keyboard on the main window, where Tab goes to its toolbar.
+                        Dispatcher.BeginInvoke(new Action(() =>
+                        {
+                            if (currentVisibleEditorControl == null && (Keyboard.FocusedElement == null || Keyboard.FocusedElement is Window))
+                                FocusEditor();
+                        }), System.Windows.Threading.DispatcherPriority.ContextIdle);
+                    }
                 }
             }
 
@@ -341,7 +382,7 @@ namespace ReBuzz
             }
             else
             {
-                Focus();
+                FocusEditor();
             }
         }
 
@@ -350,6 +391,11 @@ namespace ReBuzz
             if (currentVisibleEditorControl != null)
             {
                 currentVisibleEditorControl.Focus();
+            }
+            else
+            {
+                // No pattern: the pane's first box (with nothing focused here, Ctrl+Tab could not leave the sequence pane).
+                machineBox.Focus();
             }
         }
 

@@ -31,7 +31,7 @@ namespace BuzzGUI.Common
                 return true;
 
             Accessibility.ScreenReader.Announce(what + " needs internet access, which is turned off");
-            MessageBox.Show(what + " needs internet access.\n\nNetwork access is turned off. You can enable \"AllowNetworkAccess\" in Preferences, General settings.",
+            MessageBox.Show(what + " needs internet access.\n\nNetwork access is turned off. You can enable \"AllowNetworkAccess\" in View, Settings..., General.",
                 "ReBuzz", MessageBoxButton.OK, MessageBoxImage.Information);
             return false;
         }
